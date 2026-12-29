@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스도쿠</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>스도쿠</h1>
+    <p class="sub">초급·중급·고급 각 20문제 · 초급만 틀린 숫자를 알려줘요</p>
+  </header>
+
+  <section class="card auth" aria-label="별명 로그인">
+    <div id="authLoggedOut">
+      <label for="nicknameInput">별명 (비밀번호 없음, 2~12자 한글·영문·숫자)</label>
+      <div class="row">
+        <input id="nicknameInput" type="text" maxlength="12" placeholder="예: 만두123" autocomplete="nickname">
+        <button id="registerBtn" type="button">별명 만들기</button>
+        <button id="loginBtn" type="button" class="secondary">로그인</button>
+      </div>
+      <p class="hint">로그인하면 진행사항이 서버에 저장돼 다른 기기에서도 이어할 수 있어요. 로그인 없이도 이 기기에서 바로 플레이할 수 있어요.</p>
+    </div>
+    <div id="authLoggedIn" hidden>
+      <div class="row spread">
+        <span><strong id="currentNickname"></strong> 님으로 플레이 중 · 진행사항 서버 저장 중</span>
+        <button id="logoutBtn" type="button" class="secondary">로그아웃</button>
+      </div>
+    </div>
+    <p id="authMessage" class="message" role="status"></p>
+  </section>
+
+  <section class="card game" aria-label="스도쿠 게임">
+    <div class="row spread wrap-row">
+      <div class="tabs" role="tablist" aria-label="난이도">
+        <button type="button" data-difficulty="easy" class="tab">초급</button>
+        <button type="button" data-difficulty="medium" class="tab">중급</button>
+        <button type="button" data-difficulty="hard" class="tab">고급</button>
+      </div>
+      <div class="row">
+        <button id="prevBtn" type="button" class="secondary" aria-label="이전 문제">←</button>
+        <label class="sr" for="puzzleSelect">문제 선택</label>
+        <select id="puzzleSelect"></select>
+        <button id="nextBtn" type="button" class="secondary" aria-label="다음 문제">→</button>
+      </div>
+    </div>
+
+    <div class="row spread status">
+      <span>⏱ <span id="timer">00:00</span></span>
+      <span id="mistakesWrap">실수 <span id="mistakes">0</span></span>
+      <span id="completedInfo"></span>
+      <button id="resetBtn" type="button" class="secondary small">다시 시작</button>
+    </div>
+
+    <div id="board" class="board" role="grid" aria-label="스도쿠 보드"></div>
+    <p id="gameMessage" class="message center" role="status"></p>
+
+    <div class="pad" aria-label="숫자 패드">
+      <button type="button" data-num="1">1</button>
+      <button type="button" data-num="2">2</button>
+      <button type="button" data-num="3">3</button>
+      <button type="button" data-num="4">4</button>
+      <button type="button" data-num="5">5</button>
+      <button type="button" data-num="6">6</button>
+      <button type="button" data-num="7">7</button>
+      <button type="button" data-num="8">8</button>
+      <button type="button" data-num="9">9</button>
+    </div>
+    <div class="row center">
+      <button id="eraseBtn" type="button" class="secondary">지우기</button>
+      <button id="memoBtn" type="button" class="secondary" aria-pressed="false">메모 끔</button>
+      <button id="nextPuzzleBtn" type="button" class="secondary">다음 문제</button>
+    </div>
+    <p class="hint center">키보드 숫자 입력, 지우기는 Backspace, 칸 이동은 방향키도 돼요.</p>
+  </section>
+
+  <section class="card ranking" aria-label="랭킹">
+    <div class="row spread">
+      <h2>랭킹</h2>
+      <button id="rankingRefreshBtn" type="button" class="secondary small">새로고침</button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="랭킹 난이도">
+      <button type="button" data-ranking-difficulty="easy" class="tab">초급</button>
+      <button type="button" data-ranking-difficulty="medium" class="tab">중급</button>
+      <button type="button" data-ranking-difficulty="hard" class="tab">고급</button>
+    </div>
+    <p class="hint">완료 수 많은 순 → 최소시간 짧은 순 → 실수 적은 순</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>순위</th><th>별명</th><th>완료</th><th>최소시간</th><th>실수</th></tr></thead>
+        <tbody id="rankingBody"><tr><td colspan="5">불러오는 중…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="/puzzles.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
