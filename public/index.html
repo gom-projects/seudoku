@@ -409,6 +409,15 @@ function setNickname(name){
   }catch(e){}
 }
 function validNickname(name){ return /^[가-힣a-zA-Z0-9]{2,12}$/.test(name); }
+/* 기기에 남은 진행사항을 비워요. 로그아웃하거나 다른 별명으로 로그인할 때
+   이전 별명의 기록이 새 별명 기록에 섞이지 않게 해요. 서버 기록은 그대로예요. */
+function resetStore(){
+  store = {games:{}, last:null};
+  G = null;
+  if(syncTimer){ clearTimeout(syncTimer); syncTimer = null; }
+  syncQueued = false;
+  persist();
+}
 
 /* 서버에 저장할 진행사항. games 전체를 담아 다른 기기에서도 이어 풀 수 있고,
    completed 배열·bestTimes·clearTime·mistakes는 랭킹 계산에 쓰여요.
@@ -577,6 +586,7 @@ function doLogin(){
   apiFetch("/api/login", {method:"POST", body:{nickname:name}})
     .then(function(r){
       if(r.status === 200){
+        resetStore();
         applyProgress(r.data && r.data.progress);
         setNickname(name); authBusy = false; authOk = true;
         authMsg = "로그인했어요. 저장된 진행사항을 불러왔어요.";
@@ -592,6 +602,7 @@ function doLogin(){
 }
 function doLogout(){
   setNickname(null); syncState = ""; authMsg = ""; authOk = false;
+  resetStore();
   renderHome();
 }
 
@@ -702,7 +713,8 @@ function renderHome(){
       '<button type="button" class="abtn primary" data-act="ranking">랭킹 보기</button>' +
       '<button type="button" class="abtn" data-act="logout">로그아웃</button></div>' +
       '<p class="a-desc">진행사항이 서버에 저장돼서 다른 기기에서도 별명으로 로그인하면 이어서 풀 수 있어요. ' +
-      '문제를 완성하면 난이도별 최소 시간으로 랭킹에 올라가요.</p>' +
+      '문제를 완성하면 난이도별 최소 시간으로 랭킹에 올라가요. ' +
+      '로그아웃하면 이 기기의 진행사항은 비워지고, 서버 기록은 그대로 남아요.</p>' +
       (authMsg ? '<p class="a-msg'+(authOk?" ok":"")+'" aria-live="polite">'+esc(authMsg)+'</p>' : "") +
       '</div>';
   } else {

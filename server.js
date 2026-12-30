@@ -247,11 +247,13 @@ function canonicalProgress(progress) {
 }
 
 // 진행사항을 저장하면서 랭킹 집계를 갱신한다.
-// 완료 수·최소시간·실수는 줄어들지 않게 기존 집계와 합친다(형식이 바뀌어도 기록이 사라지지 않게).
+// games 전체가 담긴 현재 형식이면 그 기록을 기준으로 다시 계산한다(잘못 섞인 기록을 지울 수 있게).
+// 옛 형식이면 완료 수·최소시간·실수가 줄어들지 않게 기존 집계와 합친다.
 function updateRanking(user, progress) {
   if (!progress || typeof progress !== 'object') return;
   const canonical = canonicalProgress(progress);
-  const prev = user.ranking || {};
+  const fullFormat = !!(progress.games && typeof progress.games === 'object');
+  const prev = fullFormat ? {} : (user.ranking || {});
   const counts = {};
   let total = 0;
   for (const diff of DIFFICULTIES) {
@@ -263,7 +265,7 @@ function updateRanking(user, progress) {
   if (total === 0 && Number.isInteger(progress.completedCount)) total = progress.completedCount;
   if (total === 0 && Number.isInteger(prev.completedCount)) total = prev.completedCount;
 
-  user.bestTimes = user.bestTimes || {};
+  user.bestTimes = fullFormat ? {} : (user.bestTimes || {});
   for (const source of [prev.bestTimes, canonical.bestTimes]) {
     if (source && typeof source === 'object') {
       for (const diff of DIFFICULTIES) {
@@ -383,7 +385,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 // 시작할 때 기존 기록을 양쪽 형식이 모두 읽을 수 있는 형태로 맞추고 랭킹을 다시 집계한다.
-// 기록을 지우거나 초기화하지 않으며, 완료 수·최소시간·실수는 줄어들지 않게 합친다.
+// 기록을 지우거나 초기화하지 않는다.
 try {
   let migrated = false;
   for (const user of Object.values(db.users)) {
