@@ -1,101 +1,1150 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
 <title>스도쿠</title>
-<link rel="stylesheet" href="/style.css">
+<style>
+  :root{
+    --bg:#edf2ef; --surface:#ffffff; --surface2:#f4f8f6; --ink:#1d2a25; --muted:#5d7167;
+    --line:#d3ddd7; --line-strong:#8fa69a;
+    --accent:#177e6c; --accent-soft:#e0f0ea;
+    --easy:#2e8b6e; --easy-bg:#e2f2ea;
+    --medium:#a96f14; --medium-bg:#faf0d7;
+    --hard:#9b4a5a; --hard-bg:#f7e5e9;
+    --user:#1668a8; --wrong:#c23b2e; --wrong-bg:#fdecea; --hint:#7a5aa0;
+    --sel:#cfe7dc; --peer:#eef5f1; --same:#fdeec9;
+    --shadow:0 10px 30px rgba(29,42,37,.08);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#111714; --surface:#1b2320; --surface2:#222c28; --ink:#e9f0ec; --muted:#a3b5ab;
+      --line:#33413a; --line-strong:#5f7769;
+      --accent:#4cc2a8; --accent-soft:#1e3831;
+      --easy:#5cc79d; --easy-bg:#1d352c;
+      --medium:#e0aa4e; --medium-bg:#3a2f18;
+      --hard:#e08a9a; --hard-bg:#3a2229;
+      --user:#7db9e8; --wrong:#ff8a7a; --wrong-bg:#452521; --hint:#c4a6e8;
+      --sel:#2a4a3e; --peer:#232f2a; --same:#4a3d1c;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));}
+  button{font:inherit; color:inherit; cursor:pointer; min-height:2.25rem}
+  button:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+  .wrap{max-width:1020px; margin:0 auto; padding:22px 16px 40px}
+
+  .intro h1{font-size:clamp(24px,4.5vw,34px); line-height:1.25; margin:4px 0 8px; letter-spacing:-.02em}
+  .intro p{margin:0; color:var(--muted); font-size:15.5px; line-height:1.55}
+  .resume-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:18px;padding:14px 18px;border:0;border-radius:var(--radius);background:var(--accent);color:#fff;box-shadow:var(--shadow);text-align:left}
+  @media (prefers-color-scheme: dark){ .resume-banner{color:#10201a} }
+  .resume-banner .rb-label{display:block;font-size:13px;font-weight:700;opacity:.85}
+  .resume-banner .rb-title{display:block;font-size:18px;font-weight:800}
+  .resume-banner .rb-meta{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  .diff-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:22px 0 18px}
+  .diff-card{text-align:left; background:var(--surface); border:2px solid var(--line); border-radius:var(--radius);
+    padding:16px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:12px; width:100%;
+    transition:border-color .15s ease, transform .15s ease;}
+  .diff-card:hover{transform:translateY(-2px)}
+  .diff-card.selected{border-color:var(--dc)}
+  .diff-head{display:flex; align-items:center; justify-content:space-between; gap:8px}
+  .diff-name{font-size:21px; font-weight:800; color:var(--dc); letter-spacing:-.01em}
+  .diff-badge{font-size:12.5px; font-weight:700; color:var(--dc); background:var(--dbg); padding:4px 9px; border-radius:999px; white-space:nowrap}
+  .diff-main{flex:1; width:100%; min-width:0; display:flex; flex-direction:column; gap:10px}
+  .mini{display:grid; grid-template-columns:repeat(9,1fr); grid-template-rows:repeat(9,1fr); aspect-ratio:1; width:100%; border:2px solid var(--line-strong); border-radius:8px; overflow:hidden; background:var(--surface)}
+  .mini span{display:flex; align-items:center; justify-content:center; min-height:0; overflow:hidden; line-height:1;
+    font-size:clamp(9px,1.6vw,13px); font-weight:600; color:var(--muted);
+    border-right:1px solid var(--line); border-bottom:1px solid var(--line);}
+  .mini span:nth-child(9n){border-right:0}
+  .mini span:nth-child(n+73){border-bottom:0}
+  .mini span.br{border-right:2px solid var(--line-strong)}
+  .mini span.bb{border-bottom:2px solid var(--line-strong)}
+  .mini span.given{color:var(--ink); font-weight:800}
+  .diff-desc{margin:0; font-size:14px; line-height:1.55; color:var(--muted); flex:1}
+  .diff-meta{display:flex; justify-content:space-between; font-size:13px; color:var(--muted); font-weight:600}
+  .diff-meta b{color:var(--ink)}
+  .bar{height:7px; border-radius:99px; background:var(--surface2); border:1px solid var(--line); overflow:hidden}
+  .bar i{display:block; height:100%; width:0; background:var(--dc); border-radius:99px; transition:width .3s ease}
+  .diff-cta{display:block; text-align:center; border:0; border-radius:12px; padding:11px; font-weight:800; font-size:15px;
+    background:var(--dbg); color:var(--dc); width:100%;}
+  .diff-card.selected .diff-cta{background:var(--dc); color:#fff}
+  @media (prefers-color-scheme: dark){ .diff-card.selected .diff-cta{color:#10201a} }
+
+  .picker{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px}
+  .picker-head{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 14px; margin-bottom:14px}
+  .picker-head h2{margin:0; font-size:19px; letter-spacing:-.01em}
+  .picker-head h2 .pn{color:var(--dc)}
+  .legend{display:flex; gap:14px; font-size:12.5px; color:var(--muted); font-weight:600}
+  .legend i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px}
+  .legend .l-done{background:var(--dc)}
+  .legend .l-ing{background:var(--same); border:1px solid var(--line-strong)}
+  .num-grid{display:grid; grid-template-columns:repeat(10,1fr); gap:9px}
+  .num-btn{position:relative; aspect-ratio:1; max-height:64px; border-radius:13px; font-size:17px; font-weight:800;
+    background:var(--surface2); border:1.5px solid var(--line); color:var(--ink);
+    display:flex; align-items:center; justify-content:center;}
+  .num-btn:hover{border-color:var(--dc)}
+  .num-btn.done{background:var(--dc); border-color:var(--dc); color:#fff}
+  @media (prefers-color-scheme: dark){ .num-btn.done{color:#10201a} }
+  .num-btn.done::after{content:"✓"; position:absolute; top:2px; right:6px; font-size:11px; font-weight:900}
+  .num-btn.ing{background:var(--same); border-color:var(--line-strong)}
+  .num-btn.ing::after{content:""; position:absolute; top:6px; right:6px; width:7px; height:7px; border-radius:50%; background:var(--medium)}
+  .howto{margin:18px 2px 0; color:var(--muted); font-size:13.5px; line-height:1.65}
+  .howto b{color:var(--ink)}
+
+  .game-top{display:flex; align-items:center; gap:10px; margin-bottom:14px}
+  .back-btn{border:1.5px solid var(--line); background:var(--surface); border-radius:12px; padding:9px 14px; font-weight:800; font-size:14.5px}
+  .game-title{font-size:19px; font-weight:800; letter-spacing:-.01em}
+  .game-title .gt-diff{color:var(--dc)}
+  .timer{margin-left:auto; font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; background:var(--surface); border:1.5px solid var(--line); border-radius:12px; padding:7px 13px}
+  .game-layout{display:grid; grid-template-columns:minmax(0,560px) minmax(250px,1fr); gap:20px; align-items:start; justify-content:center}
+  .board-wrap{position:relative}
+  .board{display:grid; grid-template-columns:repeat(9,1fr); width:100%; aspect-ratio:1;
+    border:3px solid var(--line-strong); border-radius:14px; overflow:hidden; background:var(--surface);
+    box-shadow:var(--shadow); user-select:none;}
+  .cell{position:relative; border:0; border-right:1px solid var(--line); border-bottom:1px solid var(--line);
+    background:transparent; padding:0; min-height:0; font-size:clamp(19px,5.4vw,31px); font-weight:600;
+    display:flex; align-items:center; justify-content:center; color:var(--user); line-height:1;}
+  .cell:nth-child(9n){border-right:0}
+  .cell:nth-child(n+73){border-bottom:0}
+  .cell.br{border-right:2.5px solid var(--line-strong)}
+  .cell.bb{border-bottom:2.5px solid var(--line-strong)}
+  .cell.given{color:var(--ink); font-weight:800}
+  .cell.hinted{color:var(--hint); font-weight:800}
+  .cell.peer{background:var(--peer)}
+  .cell.selected{background:var(--sel); box-shadow:inset 0 0 0 2.5px var(--accent)}
+  .cell.wrong{color:var(--wrong); background:var(--wrong-bg)}
+  .cell.selected.wrong{background:var(--wrong-bg); box-shadow:inset 0 0 0 2.5px var(--wrong)}
+  .notes{position:absolute; inset:2px; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);
+    font-size:clamp(9px,2vw,13px); font-weight:700; color:var(--muted); pointer-events:none;}
+  .notes span{display:flex; align-items:center; justify-content:center}
+  .pause-veil{position:absolute; inset:0; border-radius:14px; background:var(--surface); opacity:.97;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:3;
+    font-size:18px; font-weight:800;}
+  .pause-veil button{border:0; background:var(--accent); color:#fff; border-radius:12px; padding:12px 26px; font-weight:800; font-size:16px}
+  @media (prefers-color-scheme: dark){ .pause-veil button{color:#10201a} }
+
+  .panel{display:flex; flex-direction:column; gap:14px}
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:9px}
+  .stats-2{grid-template-columns:repeat(2,1fr)}
+  .stat{background:var(--surface); border:1.5px solid var(--line); border-radius:13px; padding:9px 6px; text-align:center}
+  .stat .sv{font-size:18px; font-weight:800; font-variant-numeric:tabular-nums}
+  .stat .sl{font-size:11.5px; color:var(--muted); font-weight:700; margin-top:2px}
+  .tools{display:grid; grid-template-columns:repeat(5,1fr); gap:8px}
+  .tool{border:1.5px solid var(--line); background:var(--surface); border-radius:13px; padding:9px 2px 7px;
+    display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12.5px; font-weight:800; color:var(--ink);}
+  .tool svg{width:21px; height:21px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
+  .tool[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff}
+  @media (prefers-color-scheme: dark){ .tool[aria-pressed="true"]{color:#10201a} }
+  .tool:disabled{opacity:.38; cursor:default}
+  .tool.row{flex-direction:row; justify-content:center; gap:8px; padding:12px}
+  .check-row{display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:var(--surface); border:1.5px solid var(--line); border-radius:13px; padding:10px 14px;}
+  .check-row .cl{font-size:14.5px; font-weight:700}
+  .check-row .cd{display:block; font-size:12px; color:var(--muted); font-weight:600; margin-top:2px}
+  .switch{flex:none; width:54px; height:32px; min-height:32px; border-radius:99px; border:0; background:var(--line); position:relative; transition:background .15s}
+  .switch::after{content:""; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.25); transition:left .15s}
+  .switch[aria-checked="true"]{background:var(--accent)}
+  .switch[aria-checked="true"]::after{left:25px}
+  .pad{display:grid; grid-template-columns:repeat(9,1fr); gap:7px}
+  .pad-btn{aspect-ratio:.82; border-radius:13px; border:1.5px solid var(--line); background:var(--surface);
+    font-size:24px; font-weight:800; color:var(--user); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:4px 0;}
+  .pad-btn small{font-size:10.5px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
+  .pad-btn:active{background:var(--accent-soft)}
+  .pad-btn:disabled{opacity:.32; cursor:default}
+  .pad-btn.memo-on{color:var(--accent)}
+  .keys-hint{color:var(--muted); font-size:12.5px; line-height:1.6; margin:0}
+  .save-line{color:var(--muted);font-size:12.5px;line-height:1.6;margin:0}
+
+  .modal-bg{position:fixed; inset:0; background:rgba(15,25,20,.5); z-index:20;
+    display:flex; align-items:center; justify-content:center; padding:20px;}
+  .modal{background:var(--surface); border-radius:22px; padding:28px 24px 22px; width:100%; max-width:380px;
+    text-align:center; box-shadow:var(--shadow);}
+  .modal .badge{width:66px; height:66px; margin:0 auto 14px; border-radius:50%; background:var(--easy-bg);
+    display:flex; align-items:center; justify-content:center;}
+  .modal .badge svg{width:34px; height:34px; stroke:var(--easy); fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round}
+  .modal h2{margin:0 0 8px; font-size:24px; letter-spacing:-.01em}
+  .modal p{margin:0 0 18px; color:var(--muted); font-size:15px; line-height:1.6}
+  .modal p b{color:var(--ink)}
+  .modal-btns{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+  .modal-btns.single{grid-template-columns:1fr}
+  .mbtn{border-radius:13px; padding:13px; font-weight:800; font-size:15.5px; border:1.5px solid var(--line); background:var(--surface2)}
+  .mbtn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+  @media (prefers-color-scheme: dark){ .mbtn.primary{color:#10201a} }
+  .confetti{position:fixed; inset:0; pointer-events:none; z-index:19; overflow:hidden}
+  .confetti i{position:absolute; top:-14px; width:9px; height:14px; border-radius:2px; animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(108vh) rotate(680deg)}}
+  @media (prefers-reduced-motion: reduce){ .confetti{display:none} *{transition:none !important} }
+
+  .account{margin-top:18px; background:var(--surface); border:1px solid var(--line);
+    border-radius:var(--radius); box-shadow:var(--shadow); padding:16px 18px}
+  .account-row{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+  .account .a-title{font-weight:800; font-size:16.5px; letter-spacing:-.01em}
+  .account .a-desc{color:var(--muted); font-size:13.5px; line-height:1.55; margin:5px 0 0}
+  .account form{display:flex; flex-wrap:wrap; gap:9px; margin-top:13px}
+  .account input{flex:1 1 170px; min-height:46px; border:1.5px solid var(--line); border-radius:12px;
+    padding:10px 14px; font:inherit; font-size:16px; background:var(--surface2); color:var(--ink)}
+  .account input:focus{outline:3px solid var(--accent-soft); border-color:var(--accent)}
+  .abtn{border:1.5px solid var(--line); background:var(--surface2); border-radius:12px;
+    padding:10px 17px; font-weight:800; font-size:14.5px; min-height:46px}
+  .abtn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+  @media (prefers-color-scheme: dark){ .abtn.primary{color:#10201a} }
+  .abtn:disabled{opacity:.5; cursor:default}
+  .a-msg{margin:11px 0 0; font-size:13.5px; font-weight:700; color:var(--wrong); line-height:1.5}
+  .a-msg.ok{color:var(--easy)}
+  .a-who{font-size:16.5px; font-weight:700}
+  .a-who b{color:var(--accent); font-weight:900}
+  .spacer{flex:1}
+
+  .rank-tabs{display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:16px 0 14px}
+  .rank-tab{border:2px solid var(--line); background:var(--surface); border-radius:13px;
+    padding:12px; font-weight:800; font-size:15.5px; color:var(--muted)}
+  .rank-tab.selected{border-color:var(--dc); background:var(--dbg); color:var(--dc)}
+  .rank-note{color:var(--muted); font-size:13.5px; line-height:1.6; margin:0 2px 14px}
+  .rank-list{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); overflow:hidden}
+  .rank-row{display:grid; grid-template-columns:42px minmax(0,1fr) auto; gap:12px; align-items:center;
+    padding:14px 16px; border-bottom:1px solid var(--line)}
+  .rank-row:last-child{border-bottom:0}
+  .rank-row.me{background:var(--accent-soft)}
+  .rank-no{font-size:19px; font-weight:900; text-align:center; color:var(--muted);
+    font-variant-numeric:tabular-nums}
+  .rank-row.top1 .rank-no{color:var(--medium)}
+  .rank-name{font-weight:800; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .rank-name .me-tag{font-size:11px; font-weight:800; color:#fff; background:var(--accent);
+    border-radius:99px; padding:2px 7px; margin-left:6px; vertical-align:2px}
+  @media (prefers-color-scheme: dark){ .rank-name .me-tag{color:#10201a} }
+  .rank-sub{color:var(--muted); font-size:12.5px; font-weight:600; margin-top:2px}
+  .rank-time{font-size:20px; font-weight:900; font-variant-numeric:tabular-nums; text-align:right}
+  .rank-time small{display:block; font-size:11px; color:var(--muted); font-weight:700; margin-top:1px}
+  .rank-empty{padding:36px 20px; text-align:center; color:var(--muted); line-height:1.65; font-size:14.5px}
+  .rank-empty .abtn{margin-top:14px}
+
+  @media (max-width:760px){
+    .wrap{padding:16px 13px 34px}
+    .diff-grid{grid-template-columns:1fr; gap:11px}
+    .diff-card{flex-direction:row; align-items:center; padding:14px; gap:14px}
+    .diff-main{gap:8px}
+    .mini{width:104px; height:104px; flex:none}
+    .mini span{font-size:8.5px}
+    .diff-desc{display:none}
+    .diff-cta{padding:9px}
+    .num-grid{grid-template-columns:repeat(5,1fr)}
+    .num-btn{max-height:none}
+    .game-layout{grid-template-columns:1fr; gap:14px}
+    .pad{gap:5px}
+    .pad-btn{font-size:21px; border-radius:11px; aspect-ratio:.78}
+    .pad-btn small{font-size:9px; letter-spacing:-.04em}
+    .keys-hint{display:none}
+  }
+</style>
+<script>
+/* 배포판 옛 화면 기록 이전 (보이지 않는 변환만 추가, 디자인·문구·인터페이스는 공유용 그대로):
+   옛 배포판이 이 주소에 남긴 localStorage 기록(seudoku-progress-*)을
+   공유용 형식(seudoku-share-v1)으로 한 번만 옮겨요. 이미 공유용 기록이 있으면 건드리지 않아요. */
+(function(){
+  try{
+    if(localStorage.getItem("seudoku-share-v1")) return;
+    var nick = localStorage.getItem("seudoku-nickname");
+    var raw = (nick && localStorage.getItem("seudoku-progress-" + nick)) ||
+              localStorage.getItem("seudoku-progress-guest");
+    if(!raw) return;
+    var p = JSON.parse(raw);
+    if(!p || typeof p !== "object") return;
+    var LEGACY_GIVENS = {"easy":["002063904473000005806704130104300867060075420700000003040637258605928000087041096","810250006200870109540960238630019020080006910700000305174620090358090002900045781","003051800201067534685040197352089040014506200000000950549023000800400370030608425","009072060402630109000041827500894602960000015234050900700319006020485793803007001","086790015307800000002040008805020001620587390749361052978006003200130087003278040","520048007801075294000900068090012050015400879000859312080104620056087000902506081","710046090648705100000000000876009012032168049001320860180500936007904250905610407","009010603013890245700300800100070480492168300837205090506731008001682034308000060","050907080006210050039860000527100048613078500098523076071040065042050007305082490","800903100000058020090610385643007091019042006082060040128435960906071000370206508","167300024420080506958020013200810047070004052006273009005042031790031400014900205","006057021210000673730120400020400918180279004000008230852601749304092006090740080","890703200701600000000584900067408132108907060402001090586049723279006015304005600","410970068700153200930486070301720650050369041006510020003601082689205000100000036","100905084938600175542700069217406030300007006085091000059083620860209000001504803","765100032309204057800000691057409286090050304480027005530000028620713000974080100","809024500502008060314576289605037040087461030043952008000645701000700050701003090","000470000003956840074138096045819062008500000200043705037061958680005070901704603","091067800630002745427038109002390410014025608300840900745003006280650001100000580","015760082326980004700321950000100703103400200072800015038590601201048530500003809"],"medium":["970418050000359807050000400700001030015030708008600900081000096437000500000280170","007490060204056090903000020080067500070000639009003087026185070001009000090604100","437000000010003050825467100350900048004378060100500030000720005002809010500600900","061020000800904015094106002072090050040002009350000021230009008005263000007040036","000627100100059007800004609004203071210476090008900000400000908086302710000500200","800000653600501800002000071490300508008000427200014369700000230000000700003247180","079000060035006800640500020307008042902064071010900000700090006801030754020705000","005021400004863050090754026000042971000610835000308000000100000071400608000009507","400300086060009001003000425009602803207000069030197250600834000000201600704050000","790000000001000049000090526019603008627005900003009065870006090032000054060500837","030010020015002900200308040079064003400037009062800504020109400041000000587000091","000000910209300005041095006908000000007039000523078040034050820100042003800163700","006000102980003500000008904065841090103009007800000605000006000630190758410270300","736010040400005093100420087000001004000769020867254000900300200008500006670100009","024003806080090350730000401350080709198004005047000180002035010860002000000000260","580000000709051040001070000400000590810300706290500304106003050078025463054000010","051600924709001065000309010510060090090000600036890750003040000800006400164270000","300000040070502001000481000092650000430107605000893100540218036763040008080000000","309742051400000000000010840100080025090060738700400196040059200930100000015000063","000700020090058007087042105640020750270006309108000206906281000703000008010000900"],"hard":["308050006004000091071006000400283000006470900000000000600100040003002079080000000","007020800530070060000100000100060009600000084000800032091400700278600000000000010","708002610000003200360007040007000005680400000000008037070500002800006090000200000","000000065000325000409800000840160750900000800001080000500600040090400002000900010","000650020000000000080390005006000007000070410040009800260000000005803600300720580","090600000600000500007001008030014057400030002580700040000070409009200000820000000","103000000080000040007001608000005070000000000025007300004210930609080050000570006","700000050300601000000030410605700000000400620018020900530040001040100000000007080","205000000008503000006800900000004050002670003000000012000010006800730504000409070","020001096890000000004060520970010430000000078002000000000000200200800603060403000","040000609002900040300008005600310000005860020000090001020600000050007000000003952","002090000750006000006025700030000040007053200020007059000200008005010406010000000","090710000056000020030900000040000360605800000000000400000009800070420690021006040","500021000200000051000608000960040105002000400000000023600803000040002006097010000","000000006020090080800000030080010000070500060092300170300700008000100647200004050","020940030041600009000000420000006070050020000096004002400098001600000780070000000","064001200900000005030000006450007000010080300000069020090602070000948030100000000","000000074000004800000300092200000005090800000073000600100403000030075001605009407","000000000503700800420000500042075000800900004005603090600008000090000106000010920","000003200080007090900200061030504009005071000000090000008000010050020480300040600"]};
+    var games = {};
+    function convertGame(key, g){
+      var parts = key.split("-"), diff = parts[0], num = Number(parts[1]);
+      if(!LEGACY_GIVENS[diff] || !(num >= 1 && num <= 20) || !g) return;
+      var given = LEGACY_GIVENS[diff][num - 1];
+      var board = Array.isArray(g.board) && g.board.length === 81 ? g.board : new Array(81).fill(0);
+      games[key] = {
+        entries: board.map(function(v, i){ return given[i] !== "0" ? 0 : (Number(v) || 0); }),
+        hinted: new Array(81).fill(false),
+        notes: Array.isArray(g.notes) && g.notes.length === 81 ? g.notes : Array.from({length:81}, function(){ return []; }),
+        mistakes: g.mistakes|0, hints: 0,
+        elapsed: (g.elapsedTime|0) || (g.elapsed|0),
+        completed: !!(g.completedFlag || g.completed),
+        showErrors: true
+      };
+    }
+    if(p.games && typeof p.games === "object")
+      Object.keys(p.games).forEach(function(key){ convertGame(key, p.games[key]); });
+    var completedList = [];
+    if(Array.isArray(p.completed)) completedList = completedList.concat(p.completed);
+    if(p.completedByDifficulty && typeof p.completedByDifficulty === "object")
+      Object.keys(p.completedByDifficulty).forEach(function(diff){
+        (p.completedByDifficulty[diff] || []).forEach(function(n){ completedList.push(diff + "-" + n); });
+      });
+    completedList.forEach(function(key){
+      if(typeof key !== "string" || !/^(easy|medium|hard)-\d+$/.test(key)) return;
+      if(!games[key]) convertGame(key, {board: new Array(81).fill(0),
+        elapsedTime: (p.bestTimes && p.bestTimes[key.split("-")[0]]) || 0, completedFlag: true});
+      if(games[key]) games[key].completed = true;
+    });
+    if(!Object.keys(games).length) return;
+    var lastDiff = LEGACY_GIVENS[p.difficulty] ? p.difficulty : "easy";
+    var lastIndex = (p.puzzleNumber >= 1 && p.puzzleNumber <= 20) ? p.puzzleNumber : 1;
+    localStorage.setItem("seudoku-share-v1", JSON.stringify({
+      games: games, last: {difficulty: lastDiff, index: lastIndex}
+    }));
+  }catch(e){}
+})();
+</script>
 </head>
 <body>
-<main class="wrap">
-  <header>
-    <h1>스도쿠</h1>
-    <p class="sub">초급·중급·고급 각 20문제 · 초급만 틀린 숫자를 알려줘요</p>
-  </header>
+<main class="wrap" id="app"></main>
 
-  <section class="card auth" aria-label="별명 로그인">
-    <div id="authLoggedOut">
-      <label for="nicknameInput">별명 (비밀번호 없음, 2~12자 한글·영문·숫자)</label>
-      <div class="row">
-        <input id="nicknameInput" type="text" maxlength="12" placeholder="예: 만두123" autocomplete="nickname">
-        <button id="registerBtn" type="button">별명 만들기</button>
-        <button id="loginBtn" type="button" class="secondary">로그인</button>
-      </div>
-      <p class="hint">로그인하면 진행사항이 서버에 저장돼 다른 기기에서도 이어할 수 있어요. 로그인 없이도 이 기기에서 바로 플레이할 수 있어요.</p>
-    </div>
-    <div id="authLoggedIn" hidden>
-      <div class="row spread">
-        <span><strong id="currentNickname"></strong> 님으로 플레이 중 · 진행사항 서버 저장 중</span>
-        <button id="logoutBtn" type="button" class="secondary">로그아웃</button>
-      </div>
-    </div>
-    <p id="authMessage" class="message" role="status"></p>
-  </section>
+<script>
+"use strict";
+/* 해답이 유일한 퍼즐 60개 (난이도별 20개). puzzle의 0은 빈칸.
+   진행 상태는 이 기기의 브라우저(localStorage)에 저장되고,
+   별명으로 로그인하면 서버(mandu-seudoku.oowhoo.duckdns.org)에도 저장돼요.
+   랭킹은 난이도별 최소 클리어 시간 순이에요. */
+var PUZZLES = {"easy": [{"puzzle": "007392085600804090082060030071640309000903008093178560320700840100406900706289053", "solution": "417392685635814297982567431871645329564923718293178564329751846158436972746289153"}, {"puzzle": "010783002570000013839001607290506100400897306067024500700060001023415768100302005", "solution": "614783952572649813839251647298536174451897326367124589745968231923415768186372495"}, {"puzzle": "709400600041000950050900008006294010420316097010570264500602089298150340004809705", "solution": "789425631641783952352961478876294513425316897913578264537642189298157346164839725"}, {"puzzle": "685039012072160803091007004854000000060070200207901408903700080508340027026598340", "solution": "685439712472165893391287654854623179169874235237951468943712586518346927726598341"}, {"puzzle": "002030741587002009004060082240507013001680420763241005420300050075020034010954070", "solution": "692835741587412369134769582248597613951683427763241895429378156875126934316954278"}, {"puzzle": "240080007008500042306010900407800213900400608862001409713628004680000721020179830", "solution": "245983167198567342376214985457896213931452678862731459713628594689345721524179836"}, {"puzzle": "200514900406028000819376405060843050945761032000209047104030078500007000037480200", "solution": "273514986456928713819376425762843159945761832381259647194632578528197364637485291"}, {"puzzle": "053071260004562090902803005007190050090624700180735900071380409608209507009000601", "solution": "853971264714562893962843175427198356395624718186735942571386429648219537239457681"}, {"puzzle": "065080730900135024301720985750602390800004506009570042006000010003850469070061053", "solution": "265489731987135624341726985754612398812394576639578142596243817123857469478961253"}, {"puzzle": "320090560040000238006020014609008701714005309283917005865034100100600003032009876", "solution": "328491567941576238576823914659348721714265389283917645865734192197682453432159876"}, {"puzzle": "390408006408001029125030084830564100641097203759310600500006030083000002210040075", "solution": "397428516468751329125639784832564197641897253759312648574286931983175462216943875"}, {"puzzle": "692700040715804600804520791003000104560019002000603089450100038109047006006905417", "solution": "692731845715894623834526791973258164568419372241673589457162938189347256326985417"}, {"puzzle": "300008040604910500070000968002480690016793425403000100968002304537040216001370850", "solution": "329568741684917532175234968752481693816793425493625187968152374537849216241376859"}, {"puzzle": "010028507520367190006015203765140982280500004003780605040051020900630000108079006", "solution": "319428567524367198876915243765143982281596734493782615647851329952634871138279456"}, {"puzzle": "600800020000649703080120590102530607368274009040006802907482005504360070806090014", "solution": "679853421251649783483127596192538647368274159745916832917482365524361978836795214"}, {"puzzle": "704200359005070642000543710070658031058001006001097825013980000060735190097000203", "solution": "784216359135879642926543718279658431358421976641397825413982567862735194597164283"}, {"puzzle": "530904700617830590029001008200009051070540283300200047703085106065003000042697805", "solution": "538964712617832594429751368284379651971546283356218947793485126865123479142697835"}, {"puzzle": "600800000020050003080000201452367190700510640001248035300192586815730009090085317", "solution": "673821954129654873584973261452367198738519642961248735347192586815736429296485317"}, {"puzzle": "653407020080030600947600308725803406006752810010960502039000000172046085004095001", "solution": "653487129281539647947621358725813496496752813318964572539178264172346985864295731"}, {"puzzle": "800560000467819250900020000302000091140390002700201385070608014601954728500072930", "solution": "823567149467819253915423867352786491148395672796241385279638514631954728584172936"}], "medium": [{"puzzle": "090010508006700400520400709300050002150030080600240005700820000968570201030060050", "solution": "497312568816795423523486719384159672152637984679248135745821396968573241231964857"}, {"puzzle": "090506007700090030250007900510300700000709000930002648865003072409078500070005000", "solution": "394526187786491235251837964518364729642789351937152648865913472429678513173245896"}, {"puzzle": "006000500002951086100300900800600001060489002090010803480000679500006038600000245", "solution": "936278514742951386158364927875632491361489752294517863483125679529746138617893245"}, {"puzzle": "008043000037010549009005003001604020900500006800120090000000032085279060402080057", "solution": "258943671637812549149765283571694328924538716863127495796451832385279164412386957"}, {"puzzle": "900105002006423800230000060005010020490030000300700006609047200000006794800091653", "solution": "978165432516423879234879165765914328492638517381752946659347281123586794847291653"}, {"puzzle": "100000063008000402270003581039000800617385200080070006706092000901000624003400000", "solution": "195248763368751492274963581539624817617385249482179356746592138951837624823416975"}, {"puzzle": "054000100098000406710003800040902085802007604009800020003090008401508900005046200", "solution": "354689172298715436716423859147962385832157694569834721673291548421578963985346217"}, {"puzzle": "023060001007108040500790006000203704400879005000406390096305000340600020070040600", "solution": "823564971967138542514792836689253714431879265752416398196325487345687129278941653"}, {"puzzle": "900000042000907508012003600100060005069000471030102906023000050708200063051008009", "solution": "975816342346927518812543697187469235269385471534172986623791854798254163451638729"}, {"puzzle": "600000790190000504057900060720490810000007950081025407000000081800001640403000205", "solution": "634512798198736524257948163725493816346187952981625437569274381872351649413869275"}, {"puzzle": "000200030000043280402700610083000091050007842020105006261800903398600000040000060", "solution": "875216439619543287432798615783462591156937842924185376261874953398651724547329168"}, {"puzzle": "020070300053000089001060045290030408034720010000405000906000003302806100008340097", "solution": "429578361653214789781963245295631478834729516167485932946157823372896154518342697"}, {"puzzle": "040000035809350706003706490972000000050002879008500320700000140080001950400900600", "solution": "647189235829354716513726498972843561354612879168597324795268143286431957431975682"}, {"puzzle": "008001092506049000902000051300000000060090070195030200621580009809100507703004800", "solution": "478351692516249738932678451387412965264895173195736284621587349849163527753924816"}, {"puzzle": "009030020207000040034800010468003090790624508003000700900008100100507309380201000", "solution": "819435627257916843634872915468753291791624538523189764976348152142567389385291476"}, {"puzzle": "100647985000300000000902703020400010003000050010006009381564000047100508290780001", "solution": "132647985976358124458912763829475316763891452514236879381564297647129538295783641"}, {"puzzle": "800026079506009410097350200000167090750090100000503000970035000002900004100600930", "solution": "831426579526789413497351268248167395753892146619543827974235681362918754185674932"}, {"puzzle": "493000675600005230020306004372040500001007080046000020000520300060783100000004850", "solution": "493812675617495238528376914372648591951237486846951723184529367265783149739164852"}, {"puzzle": "073014000950000020006005107090000800085790600060843950010400000008162005000589310", "solution": "273614589951378426846925137194256873385791642762843951519437268438162795627589314"}, {"puzzle": "850000073007046009060830245400082537000400000700093028020060084109000000608054000", "solution": "854219673237546819961837245496182537382475961715693428523961784149728356678354192"}], "hard": [{"puzzle": "004900600000006040700025310000540000305000000001000908000104020197200000030008000", "solution": "524931687913786245786425319879542136365819472241367958658194723197253864432678591"}, {"puzzle": "800200000001000064000400805000600300520010000100708002000000009065920700290000400", "solution": "854269173931587264672431895789652341526314987143798652317846529465923718298175436"}, {"puzzle": "007000200030008690580000000000000020006405009904000106800052910001000083000010000", "solution": "617539248432178695589246371358961724176425839924387156843652917261794583795813462"}, {"puzzle": "490000800050030001080905004013040580240000010000600000000070000004000020809050600", "solution": "491726853652438971387915264913247586246583719578691342165372498734869125829154637"}, {"puzzle": "245000010000040000906007000070005900050002004009080053000000140002400009000090508", "solution": "245869317781543296936127485874635921653912874129784653598376142312458769467291538"}, {"puzzle": "002387000000050031008060000001700060000000180960000700070000603800000024000604900", "solution": "152387496697452831348169257281745369734296185965831742479528613816973524523614978"}, {"puzzle": "900580000100060300006003008860200000009070000370005620600000004050100090000307000", "solution": "943582167187469352526713948865231479219674835374895621632958714758146293491327586"}, {"puzzle": "020000000006000010809072600400000000278000509100900204080000047000790000000140003", "solution": "524631798736859412819472635495267381278314569163985274681523947342798156957146823"}, {"puzzle": "000005200020600000000000089000000004073400000004718062900500006006040073000030590", "solution": "369185247827694135415327689281963754673452918594718362938571426156249873742836591"}, {"puzzle": "400006100000790000039000680050009300962000005070000208000600000820050903005000000", "solution": "487326159516798432239514687158279346962843715374165298793681524821457963645932871"}, {"puzzle": "800060930000003506013400000150000000000500004000040600000804097980000003070000820", "solution": "845267931297183546613459782154692378369578214728341659536824197982715463471936825"}, {"puzzle": "000000090008907000400030005030108000000006041016020080800600070570000000600092008", "solution": "362584197158967234497231865934158726285376941716429583823615479579843612641792358"}, {"puzzle": "392000000010000000040000397060043070200000900080009260000830000007010050008904000", "solution": "392467581715398426846521397569243178273186945481759263624835719937612854158974632"}, {"puzzle": "070050000000000003000000146013800500758000031000000000340006000060001090120405070", "solution": "671354982984162753532798146213847569758629431496513827347986215865271394129435678"}, {"puzzle": "004207109008000402027300000005000007400008020801090000000100005000006740000703000", "solution": "654287139318965472927314586265431897439578621871692354783149265192856743546723918"}, {"puzzle": "250900600307010009100000050570001020000000040032060000095000010000030094000500002", "solution": "258974631347615289169823457574391826681752943932468175795246318826137594413589762"}, {"puzzle": "080400500000007000470093002000042000600000050000008029092100000060004003048020001", "solution": "283461597916257834475893612839542176624719358157638429392186745561974283748325961"}, {"puzzle": "007000005000100000060000203002015000503480000009000002020004100900020070780051006", "solution": "197263485235148769468579213642915837573482691819637542326794158951826374784351926"}, {"puzzle": "020500060100000008400000000509210000010008400600004090060009007000800930904005001", "solution": "827591364196432578453687219549213786712968453638754192365129847271846935984375621"}, {"puzzle": "000030400000008627080007000350004000009000800010900230000079500006300001107000900", "solution": "675231498431598627982467315358624179269713854714985236843179562596342781127856943"}]};
 
-  <section class="card game" aria-label="스도쿠 게임">
-    <div class="row spread wrap-row">
-      <div class="tabs" role="tablist" aria-label="난이도">
-        <button type="button" data-difficulty="easy" class="tab">초급</button>
-        <button type="button" data-difficulty="medium" class="tab">중급</button>
-        <button type="button" data-difficulty="hard" class="tab">고급</button>
-      </div>
-      <div class="row">
-        <button id="prevBtn" type="button" class="secondary" aria-label="이전 문제">←</button>
-        <label class="sr" for="puzzleSelect">문제 선택</label>
-        <select id="puzzleSelect"></select>
-        <button id="nextBtn" type="button" class="secondary" aria-label="다음 문제">→</button>
-      </div>
-    </div>
+var DIFFS = [
+  {key:"easy", name:"초급", blanks:35, clues:46,
+   desc:"빈칸이 35개예요. 숫자가 많이 채워져 있어 스도쿠를 처음 접하거나 가볍게 풀기 좋아요. 틀린 숫자는 빨갛게 알려줘요."},
+  {key:"medium", name:"중급", blanks:45, clues:36,
+   desc:"빈칸이 45개예요. 후보 숫자를 메모하면서 차근차근 좁혀 가는 재미가 있어요. 틀린 답을 입력해도 알려주지 않아요."},
+  {key:"hard", name:"고급", blanks:55, clues:26,
+   desc:"빈칸이 55개예요. 주어진 숫자가 적어 여러 칸을 함께 따져 봐야 하는 도전 문제예요. 틀린 답을 입력해도 알려주지 않아요."}
+];
+function labelOf(d){ for(var i=0;i<DIFFS.length;i++) if(DIFFS[i].key===d) return DIFFS[i].name; return d; }
+function diffStyle(d){ return "--dc:var(--"+d+");--dbg:var(--"+d+"-bg)"; }
+function fmtTime(sec){ var m=Math.floor(sec/60), s=sec%60;
+  return (m<10?"0":"")+m+":"+(s<10?"0":"")+s; }
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
-    <div class="row spread status">
-      <span>⏱ <span id="timer">00:00</span></span>
-      <span id="mistakesWrap">실수 <span id="mistakes">0</span></span>
-      <span id="completedInfo"></span>
-      <button id="resetBtn" type="button" class="secondary small">다시 시작</button>
-    </div>
+/* ---------- 기기 내 저장 ---------- */
+var STORE_KEY = "seudoku-share-v1";
+var store = loadStore();
+function loadStore(){
+  try{
+    var raw = localStorage.getItem(STORE_KEY);
+    if(raw){ var p = JSON.parse(raw); if(p && typeof p==="object") return {games:p.games||{}, last:p.last||null}; }
+  }catch(e){}
+  return {games:{}, last:null};
+}
+var saveOk = true;
+function persist(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(store)); saveOk = true; }
+  catch(e){ saveOk = false; }
+}
+function freshProgress(){
+  return {entries:new Array(81).fill(0), hinted:new Array(81).fill(false),
+    notes:Array.from({length:81},function(){return [];}),
+    mistakes:0, hints:0, elapsed:0, completed:false, showErrors:true};
+}
+function getProgress(diff, index){
+  var saved = store.games[diff+"-"+index];
+  var p = freshProgress();
+  if(!saved) return p;
+  if(Array.isArray(saved.entries) && saved.entries.length===81) p.entries = saved.entries.map(Number);
+  if(Array.isArray(saved.hinted) && saved.hinted.length===81) p.hinted = saved.hinted.map(Boolean);
+  if(Array.isArray(saved.notes) && saved.notes.length===81)
+    p.notes = saved.notes.map(function(n){ return Array.isArray(n)? n.map(Number):[]; });
+  p.mistakes = saved.mistakes|0; p.hints = saved.hints|0;
+  p.elapsed = saved.elapsed|0; p.completed = !!saved.completed;
+  p.showErrors = saved.showErrors !== false;
+  return p;
+}
+function statusOf(diff, index){
+  var saved = store.games[diff+"-"+index];
+  if(!saved) return "new";
+  if(saved.completed) return "completed";
+  var started = (saved.elapsed|0)>0 || (saved.hints|0)>0 ||
+    (Array.isArray(saved.entries) && saved.entries.some(function(e){return e!==0;})) ||
+    (Array.isArray(saved.notes) && saved.notes.some(function(n){return n && n.length;}));
+  return started ? "playing" : "new";
+}
 
-    <div id="board" class="board" role="grid" aria-label="스도쿠 보드"></div>
-    <p id="gameMessage" class="message center" role="status"></p>
+/* ---------- 별명 로그인 · 서버 저장 · 랭킹 ----------
+   백엔드: https://mandu-seudoku.oowhoo.duckdns.org
+   POST /api/register {nickname} (201/409/400), POST /api/login {nickname} (200/404),
+   GET /api/progress?nickname=, PUT /api/progress {nickname, progress},
+   GET /api/ranking?difficulty= → {ranking:[{nickname,difficulty,completedCount,clearTime,bestTimes,mistakes}]}
+   비밀번호 없이 별명만으로 로그인해요. 같은 별명은 다시 만들 수 없어요. */
+var API_BASE = "https://mandu-seudoku.oowhoo.duckdns.org";
+var NICK_KEY = "seudoku-nickname";
+var nickname = null;
+try{ nickname = localStorage.getItem(NICK_KEY) || null; }catch(e){}
+var authMsg = "", authOk = false, authBusy = false;
+var syncState = "";           // "", "saving", "saved", "error"
+var syncTimer = null, syncInFlight = false, syncQueued = false;
+var rankTab = "easy", rankState = "idle", rankRows = [], rankError = "";
 
-    <div class="pad" aria-label="숫자 패드">
-      <button type="button" data-num="1">1</button>
-      <button type="button" data-num="2">2</button>
-      <button type="button" data-num="3">3</button>
-      <button type="button" data-num="4">4</button>
-      <button type="button" data-num="5">5</button>
-      <button type="button" data-num="6">6</button>
-      <button type="button" data-num="7">7</button>
-      <button type="button" data-num="8">8</button>
-      <button type="button" data-num="9">9</button>
-    </div>
-    <div class="row center">
-      <button id="eraseBtn" type="button" class="secondary">지우기</button>
-      <button id="memoBtn" type="button" class="secondary" aria-pressed="false">메모 끔</button>
-      <button id="nextPuzzleBtn" type="button" class="secondary">다음 문제</button>
-    </div>
-    <p class="hint center">키보드 숫자 입력, 지우기는 Backspace, 칸 이동은 방향키도 돼요.</p>
-  </section>
+function apiFetch(path, options){
+  options = options || {};
+  var init = {method: options.method || "GET", headers:{}};
+  if(options.body !== undefined){
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(options.body);
+  }
+  if(options.keepalive) init.keepalive = true;
+  return fetch(API_BASE + path, init).then(function(res){
+    return res.text().then(function(text){
+      var data = null;
+      try{ data = text ? JSON.parse(text) : null; }catch(e){}
+      return {status: res.status, data: data};
+    });
+  });
+}
+function isNotFoundRoute(r){
+  return r.status === 404 && r.data && r.data.error === "not found";
+}
+function setNickname(name){
+  nickname = name;
+  try{
+    if(name) localStorage.setItem(NICK_KEY, name);
+    else localStorage.removeItem(NICK_KEY);
+  }catch(e){}
+}
+function validNickname(name){ return /^[가-힣a-zA-Z0-9]{2,12}$/.test(name); }
 
-  <section class="card ranking" aria-label="랭킹">
-    <div class="row spread">
-      <h2>랭킹</h2>
-      <button id="rankingRefreshBtn" type="button" class="secondary small">새로고침</button>
-    </div>
-    <div class="tabs" role="tablist" aria-label="랭킹 난이도">
-      <button type="button" data-ranking-difficulty="easy" class="tab">초급</button>
-      <button type="button" data-ranking-difficulty="medium" class="tab">중급</button>
-      <button type="button" data-ranking-difficulty="hard" class="tab">고급</button>
-    </div>
-    <p class="hint">완료 수 많은 순 → 최소시간 짧은 순 → 실수 적은 순</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>순위</th><th>별명</th><th>완료</th><th>최소시간</th><th>실수</th></tr></thead>
-        <tbody id="rankingBody"><tr><td colspan="5">불러오는 중…</td></tr></tbody>
-      </table>
-    </div>
-  </section>
-</main>
-<script src="/puzzles.js"></script>
-<script src="/app.js"></script>
+/* 서버에 저장할 진행사항. games 전체를 담아 다른 기기에서도 이어 풀 수 있고,
+   completed 배열·bestTimes·clearTime·mistakes는 랭킹 계산에 쓰여요.
+   bestTimes는 난이도별 최소 클리어 시간이에요. */
+function buildProgress(){
+  var completed = [], bestTimes = {}, totalMistakes = 0;
+  Object.keys(store.games).forEach(function(key){
+    var g = store.games[key], parts = key.split("-");
+    var diff = parts[0], idx = Number(parts[1]);
+    if(g && g.completed){
+      completed.push({difficulty:diff, puzzleNumber:idx,
+        elapsedSeconds:g.elapsed|0, mistakes:g.mistakes|0});
+      totalMistakes += g.mistakes|0;
+      if((g.elapsed|0) > 0 && (!bestTimes[diff] || g.elapsed < bestTimes[diff]))
+        bestTimes[diff] = g.elapsed|0;
+    }
+  });
+  var cur = {difficulty: tab, puzzleNumber: 1, board: new Array(81).fill(0), elapsedSeconds: 0};
+  if(G){
+    cur = {difficulty:G.difficulty, puzzleNumber:G.index, board:G.entries.slice(),
+      elapsedSeconds:G.elapsed|0};
+  } else if(store.last && store.games[store.last.difficulty+"-"+store.last.index]){
+    var lg = store.games[store.last.difficulty+"-"+store.last.index];
+    cur = {difficulty:store.last.difficulty, puzzleNumber:store.last.index,
+      board:(lg.entries||new Array(81).fill(0)).slice(), elapsedSeconds:lg.elapsed|0};
+  }
+  return {
+    v: 1,
+    difficulty: cur.difficulty,
+    puzzleNumber: cur.puzzleNumber,
+    board: cur.board,
+    mistakes: totalMistakes,
+    elapsedSeconds: cur.elapsedSeconds,
+    completed: completed,
+    completedPuzzles: completed.map(function(c){ return c.difficulty+"-"+c.puzzleNumber; }),
+    bestTimes: bestTimes,
+    clearTime: bestTimes[cur.difficulty] || 0,
+    games: store.games,
+    last: store.last
+  };
+}
+function mergeGame(local, remote){
+  if(!local) return remote;
+  if(!remote) return local;
+  if(!!remote.completed !== !!local.completed) return remote.completed ? remote : local;
+  return (remote.elapsed|0) > (local.elapsed|0) ? remote : local;
+}
+function applyProgress(p){
+  if(!p || typeof p !== "object") return false;
+  if(p.games && typeof p.games === "object"){
+    Object.keys(p.games).forEach(function(key){
+      if(/^(easy|medium|hard)-\d+$/.test(key))
+        store.games[key] = mergeGame(store.games[key], p.games[key]);
+    });
+    if(p.last && PUZZLES[p.last.difficulty] && PUZZLES[p.last.difficulty][p.last.index-1])
+      store.last = p.last;
+    persist();
+    return true;
+  }
+  if(p.difficulty && p.puzzleNumber && Array.isArray(p.board) && p.board.length === 81){
+    var key = p.difficulty+"-"+p.puzzleNumber;
+    store.games[key] = mergeGame(store.games[key], {
+      entries:p.board.map(Number), hinted:new Array(81).fill(false),
+      notes:Array.from({length:81},function(){return [];}),
+      mistakes:p.mistakes|0, hints:0, elapsed:p.elapsedSeconds|0,
+      completed:!!p.completed, showErrors:true
+    });
+    store.last = {difficulty:p.difficulty, index:p.puzzleNumber};
+    persist();
+    return true;
+  }
+  return false;
+}
+function updateSaveLine(){
+  var line = document.getElementById("save-line");
+  if(!line) return;
+  if(!nickname){
+    line.textContent = saveOk
+      ? "풀던 상태가 이 기기에 자동으로 저장됐어요 ✓ 별명을 만들면 서버에도 저장돼요."
+      : "이 브라우저에서는 저장이 안 돼요. 브라우저로 다시 열어 주세요.";
+  } else if(syncState === "saving"){
+    line.textContent = "서버에 저장 중이에요… ("+nickname+")";
+  } else if(syncState === "error"){
+    line.textContent = "서버 저장이 안 됐어요. 이 기기에는 저장해 뒀으니 연결되면 다시 저장돼요.";
+  } else {
+    line.textContent = "풀던 상태가 서버에 저장됐어요 ✓ ("+nickname+")";
+  }
+}
+function syncToServer(keepalive){
+  if(!nickname) return Promise.resolve(false);
+  if(syncInFlight && !keepalive){ syncQueued = true; return Promise.resolve(false); }
+  syncInFlight = true; syncState = "saving"; updateSaveLine();
+  var progress = buildProgress();
+  return apiFetch("/api/progress", {method:"PUT", keepalive:!!keepalive,
+      body:{nickname:nickname, progress:progress}})
+    .then(function(r){
+      if(isNotFoundRoute(r)){
+        return apiFetch("/api/users/"+encodeURIComponent(nickname)+"/progress",
+          {method:"PUT", keepalive:!!keepalive, body:{
+            difficulty:progress.difficulty, puzzleNumber:progress.puzzleNumber,
+            board:progress.board, mistakes:progress.mistakes,
+            elapsedSeconds:progress.elapsedSeconds,
+            completed: !!(G && G.completed),
+            completedPuzzles: progress.completedPuzzles
+          }});
+      }
+      return r;
+    })
+    .then(function(r){
+      syncState = (r.status >= 200 && r.status < 300) ? "saved" : "error";
+      return syncState === "saved";
+    })
+    .catch(function(){ syncState = "error"; return false; })
+    .then(function(ok){
+      syncInFlight = false; updateSaveLine();
+      if(syncQueued){ syncQueued = false; scheduleSync(); }
+      return ok;
+    });
+}
+function scheduleSync(){
+  if(!nickname) return;
+  if(syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(function(){ syncTimer = null; syncToServer(false); }, 700);
+}
+function fetchProgress(name){
+  return apiFetch("/api/progress?nickname="+encodeURIComponent(name))
+    .then(function(r){
+      if(isNotFoundRoute(r))
+        return apiFetch("/api/users/"+encodeURIComponent(name)+"/progress");
+      return r;
+    });
+}
+function readNicknameInput(){
+  var input = document.getElementById("nickname-input");
+  return input ? input.value.trim() : "";
+}
+function authFail(msg){ authMsg = msg; authOk = false; authBusy = false; renderHome(); }
+function doRegister(){
+  var name = readNicknameInput();
+  if(!validNickname(name)){ authFail("별명은 2~12자 한글·영문·숫자만 가능해요."); return; }
+  authBusy = true; authMsg = ""; renderHome();
+  apiFetch("/api/register", {method:"POST", body:{nickname:name}})
+    .then(function(r){
+      if(isNotFoundRoute(r))
+        return apiFetch("/api/users", {method:"POST", body:{nickname:name}});
+      return r;
+    })
+    .then(function(r){
+      if(r.status === 201 || r.status === 200){
+        setNickname(name); authBusy = false; authOk = true;
+        authMsg = "별명을 만들었어요. 이제 진행사항이 서버에 저장돼요.";
+        renderHome();
+        syncToServer(false);
+      } else if(r.status === 409){
+        authFail("이미 있는 별명이에요. 다른 별명을 만들거나, 내 별명이면 로그인해 주세요.");
+      } else {
+        authFail((r.data && r.data.error) || "별명을 만들지 못했어요. 잠시 뒤 다시 해 주세요.");
+      }
+    })
+    .catch(function(){ authFail("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."); });
+}
+function doLogin(){
+  var name = readNicknameInput();
+  if(!validNickname(name)){ authFail("별명은 2~12자 한글·영문·숫자만 가능해요."); return; }
+  authBusy = true; authMsg = ""; renderHome();
+  apiFetch("/api/login", {method:"POST", body:{nickname:name}})
+    .then(function(r){
+      if(r.status === 200){
+        applyProgress(r.data && r.data.progress);
+        setNickname(name); authBusy = false; authOk = true;
+        authMsg = "로그인했어요. 저장된 진행사항을 불러왔어요.";
+        renderHome();
+        syncToServer(false);
+      } else if(r.status === 404){
+        authFail("없는 별명이에요. 별명을 먼저 만들어 주세요.");
+      } else {
+        authFail((r.data && r.data.error) || "로그인하지 못했어요. 잠시 뒤 다시 해 주세요.");
+      }
+    })
+    .catch(function(){ authFail("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."); });
+}
+function doLogout(){
+  setNickname(null); syncState = ""; authMsg = ""; authOk = false;
+  renderHome();
+}
+
+/* ---------- 랭킹 ---------- */
+function openRanking(){
+  view = {screen:"ranking"};
+  window.scrollTo(0,0);
+  renderRanking();
+  loadRanking();
+}
+function loadRanking(){
+  rankState = "loading"; rankError = "";
+  renderRanking();
+  apiFetch("/api/ranking?difficulty="+encodeURIComponent(rankTab))
+    .then(function(r){
+      if(isNotFoundRoute(r))
+        return apiFetch("/api/rankings?difficulty="+encodeURIComponent(rankTab));
+      return r;
+    })
+    .then(function(r){
+      if(r.status < 200 || r.status >= 300) throw new Error("bad status");
+      var list = (r.data && (r.data.ranking || r.data.rankings || r.data.items)) ||
+        (Array.isArray(r.data) ? r.data : []);
+      rankRows = list.map(function(e){
+        var best = (e.bestTimes && Number(e.bestTimes[rankTab])) ||
+          (e.difficulty === rankTab ? Number(e.clearTimeSeconds || e.clearTime) : 0) || 0;
+        return {nickname:String(e.nickname || ""), best:best,
+          completedCount:(e.completedCount === undefined ? null : Number(e.completedCount)),
+          mistakes:(e.mistakes === undefined ? null : Number(e.mistakes))};
+      }).filter(function(e){
+        return e.nickname && e.best > 0 &&
+          (e.completedCount === null || e.completedCount > 0);
+      }).sort(function(a,b){
+        return a.best - b.best ||
+          (b.completedCount||0) - (a.completedCount||0) ||
+          (a.mistakes||0) - (b.mistakes||0);
+      });
+      rankState = "ready";
+      if(view.screen === "ranking") renderRanking();
+    })
+    .catch(function(){
+      rankState = "error";
+      rankError = "랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+      if(view.screen === "ranking") renderRanking();
+    });
+}
+function renderRanking(){
+  stopTimer(); G = null;
+  var html = '<div class="game-top">' +
+    '<button type="button" class="back-btn" data-act="home">← 문제 목록</button>' +
+    '<div class="game-title">랭킹</div></div>';
+  html += '<div class="intro"><h1>'+labelOf(rankTab)+' 최소 시간 랭킹</h1></div>';
+  html += '<div class="rank-tabs" role="tablist" aria-label="난이도">';
+  DIFFS.forEach(function(d){
+    html += '<button type="button" role="tab" class="rank-tab'+(rankTab===d.key?" selected":"")+
+      '" style="'+diffStyle(d.key)+'" aria-selected="'+(rankTab===d.key)+
+      '" data-rank-tab="'+d.key+'">'+d.name+'</button>';
+  });
+  html += '</div>';
+  html += '<p class="rank-note">'+labelOf(rankTab)+' 문제를 가장 빨리 푼 시간 순이에요. ' +
+    '별명으로 로그인해서 문제를 완성하면 여기에 올라가요.</p>';
+  html += '<div class="rank-list">';
+  if(rankState === "loading" || rankState === "idle"){
+    html += '<div class="rank-empty">랭킹을 불러오는 중이에요…</div>';
+  } else if(rankState === "error"){
+    html += '<div class="rank-empty">'+esc(rankError)+'<br>' +
+      '<button type="button" class="abtn primary" data-act="rank-retry">다시 불러오기</button></div>';
+  } else if(rankRows.length === 0){
+    html += '<div class="rank-empty">아직 '+labelOf(rankTab)+' 랭킹 기록이 없어요.<br>' +
+      '별명으로 로그인해서 '+labelOf(rankTab)+' 문제를 완성하면 첫 기록이 돼요.</div>';
+  } else {
+    rankRows.forEach(function(e, i){
+      var mine = nickname && e.nickname === nickname;
+      var sub = [];
+      if(e.completedCount !== null) sub.push("완료 "+e.completedCount+"문제");
+      if(e.mistakes !== null) sub.push("실수 "+e.mistakes+"번");
+      html += '<div class="rank-row'+(i===0?" top1":"")+(mine?" me":"")+'">' +
+        '<div class="rank-no">'+(i+1)+'</div>' +
+        '<div><div class="rank-name">'+esc(e.nickname)+
+          (mine ? '<span class="me-tag">나</span>' : "")+'</div>' +
+          (sub.length ? '<div class="rank-sub">'+sub.join(" · ")+'</div>' : "")+'</div>' +
+        '<div class="rank-time">'+fmtTime(e.best)+'<small>최소 시간</small></div></div>';
+    });
+  }
+  html += '</div>';
+  app.innerHTML = html;
+}
+
+/* ---------- 화면 상태 ---------- */
+var app = document.getElementById("app");
+var view = {screen:"home"};
+var tab = "easy";
+var G = null;        // 현재 게임 상태
+var timerId = null;
+
+function stopTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } }
+
+/* ---------- 홈 ---------- */
+function renderHome(){
+  stopTimer(); G = null;
+  var html = '<div class="intro"><h1>오늘은 어떤 난이도로 풀어볼까요?</h1>' +
+    '<p>초급·중급·고급, 난이도마다 20문제씩 준비했어요. 카드를 눌러 난이도를 고르고, 아래에서 문제 번호를 선택하면 바로 시작해요.</p></div>';
+
+  if(nickname){
+    html += '<div class="account"><div class="account-row">' +
+      '<span class="a-who"><b>'+esc(nickname)+'</b>님으로 로그인 중이에요</span>' +
+      '<span class="spacer"></span>' +
+      '<button type="button" class="abtn primary" data-act="ranking">랭킹 보기</button>' +
+      '<button type="button" class="abtn" data-act="logout">로그아웃</button></div>' +
+      '<p class="a-desc">진행사항이 서버에 저장돼서 다른 기기에서도 별명으로 로그인하면 이어서 풀 수 있어요. ' +
+      '문제를 완성하면 난이도별 최소 시간으로 랭킹에 올라가요.</p>' +
+      (authMsg ? '<p class="a-msg'+(authOk?" ok":"")+'" aria-live="polite">'+esc(authMsg)+'</p>' : "") +
+      '</div>';
+  } else {
+    html += '<div class="account"><div class="account-row">' +
+      '<span class="a-title">별명으로 저장하고 랭킹에 오르기</span>' +
+      '<span class="spacer"></span>' +
+      '<button type="button" class="abtn" data-act="ranking">랭킹 보기</button></div>' +
+      '<p class="a-desc">비밀번호 없이 별명만으로 로그인해요. 같은 별명은 다시 만들 수 없어요. ' +
+      '로그인하면 진행사항이 서버에 저장되고, 완성 기록이 난이도별 최소 시간 랭킹에 올라가요.</p>' +
+      '<form id="account-form">' +
+      '<input id="nickname-input" type="text" maxlength="12" autocomplete="off" ' +
+      'placeholder="별명 (2~12자 한글·영문·숫자)" aria-label="별명">' +
+      '<button type="button" class="abtn primary" data-act="register"'+(authBusy?" disabled":"")+'>별명 만들기</button>' +
+      '<button type="submit" class="abtn"'+(authBusy?" disabled":"")+'>로그인</button></form>' +
+      (authMsg ? '<p class="a-msg'+(authOk?" ok":"")+'" aria-live="polite">'+esc(authMsg)+'</p>' : "") +
+      '</div>';
+  }
+
+  var last = store.last;
+  if(last && PUZZLES[last.difficulty] && PUZZLES[last.difficulty][last.index-1] &&
+     statusOf(last.difficulty, last.index) === "playing"){
+    var lp = getProgress(last.difficulty, last.index);
+    var blanks = DIFFS.filter(function(d){return d.key===last.difficulty;})[0].blanks;
+    var filled = lp.entries.filter(function(e){return e!==0;}).length;
+    html += '<button type="button" class="resume-banner" data-open="'+last.difficulty+':'+last.index+'">' +
+      '<span><span class="rb-label">이어서 풀기</span>' +
+      '<span class="rb-title">'+labelOf(last.difficulty)+' '+last.index+'번</span></span>' +
+      '<span class="rb-meta">'+filled+'/'+blanks+'칸 · '+fmtTime(lp.elapsed)+'</span></button>';
+  }
+
+  html += '<div class="diff-grid">';
+  DIFFS.forEach(function(d){
+    var done = 0;
+    for(var i=1;i<=20;i++) if(statusOf(d.key,i)==="completed") done++;
+    var preview = PUZZLES[d.key][0].puzzle;
+    var mini = "";
+    for(var j=0;j<81;j++){
+      var r=Math.floor(j/9), c=j%9, ch=preview[j];
+      var cls=[ch!=="0"?"given":"", (c===2||c===5)?"br":"", (r===2||r===5)?"bb":""].filter(Boolean).join(" ");
+      mini += '<span class="'+cls+'">'+(ch==="0"?"":ch)+'</span>';
+    }
+    var selected = tab===d.key;
+    html += '<button type="button" class="diff-card'+(selected?" selected":"")+'" style="'+diffStyle(d.key)+
+      '" aria-pressed="'+selected+'" data-tab="'+d.key+'">' +
+      '<span class="mini" aria-hidden="true">'+mini+'</span>' +
+      '<span class="diff-main">' +
+        '<span class="diff-head"><span class="diff-name">'+d.name+'</span>' +
+        '<span class="diff-badge">빈칸 '+d.blanks+'개</span></span>' +
+        '<span class="diff-desc">'+d.desc+'</span>' +
+        '<span class="diff-meta"><span>주어진 숫자 <b>'+d.clues+'개</b></span>' +
+        '<span>완료 <b>'+done+' / 20</b></span></span>' +
+        '<span class="bar"><i style="width:'+(done*5)+'%"></i></span>' +
+        '<span class="diff-cta">'+(selected?"아래에서 문제 고르기":d.name+" 문제 보기")+'</span>' +
+      '</span></button>';
+  });
+  html += '</div>';
+
+  var tabDiff = DIFFS.filter(function(d){return d.key===tab;})[0];
+  html += '<div class="picker" id="picker" style="'+diffStyle(tab)+'">' +
+    '<div class="picker-head"><h2><span class="pn">'+tabDiff.name+'</span> 문제 고르기</h2>' +
+    '<div class="legend"><span><i class="l-done"></i>완료</span><span><i class="l-ing"></i>푸는 중</span></div></div>' +
+    '<div class="num-grid">';
+  for(var i=1;i<=20;i++){
+    var st = statusOf(tab,i);
+    var cls = st==="completed" ? "num-btn done" : st==="playing" ? "num-btn ing" : "num-btn";
+    var suffix = st==="completed" ? " (완료)" : st==="playing" ? " (푸는 중)" : "";
+    html += '<button type="button" class="'+cls+'" aria-label="'+tabDiff.name+' '+i+'번 문제'+suffix+
+      '" data-open="'+tab+':'+i+'">'+i+'</button>';
+  }
+  html += '</div></div>';
+
+  html += '<p class="howto"><b>푸는 법</b> · 빈칸을 누르고 아래 숫자 패드로 입력하면 그 칸에만 숫자가 들어가요. ' +
+    '가로·세로줄과 3×3 칸 안에 1부터 9까지 숫자가 한 번씩 들어가면 완성! 헷갈릴 땐 <b>메모</b>로 후보 숫자를 적어 두고, ' +
+    '막히면 <b>힌트</b>를 눌러 보세요. 초급은 틀린 숫자를 빨갛게 알려주지만, <b>중급·고급은 틀린 답을 알려주지 않아요.</b> ' +
+    '풀던 문제는 자동으로 저장되니 나중에 다시 열어도 이어서 풀 수 있어요. ' +
+    '별명으로 로그인하면 서버에도 저장돼 다른 기기에서 이어 풀고 랭킹에도 오를 수 있어요.</p>';
+
+  app.innerHTML = html;
+}
+
+/* ---------- 게임 ---------- */
+function openGame(diff, index){
+  var data = PUZZLES[diff][index-1];
+  var p = getProgress(diff, index);
+  var showWrong = diff === "easy";   // 초급만 틀린 숫자를 알려준다
+  G = {
+    difficulty:diff, index:index,
+    given:data.puzzle.split("").map(Number),
+    answer:data.solution.split("").map(Number),
+    entries:p.entries, hinted:p.hinted, notes:p.notes,
+    mistakes: showWrong ? p.mistakes : 0,
+    hints:p.hints, elapsed:p.elapsed, completed:p.completed,
+    showErrors: showWrong && p.showErrors,
+    showWrong:showWrong,
+    selected:null, memoMode:false, paused:false, modal:null,
+    undoStack:[], started: statusOf(diff,index) !== "new"
+  };
+  var first = G.given.findIndex(function(g,i){ return g===0 && G.entries[i]===0; });
+  G.selected = first>=0 ? first : null;
+  view = {screen:"game"};
+  window.scrollTo(0,0);
+  renderGame();
+  startTimer();
+}
+function startTimer(){
+  stopTimer();
+  timerId = setInterval(function(){
+    if(!G || G.paused || G.completed || G.modal) return;
+    G.elapsed++;
+    var el = document.getElementById("timer");
+    if(el) el.textContent = fmtTime(G.elapsed);
+    if(G.elapsed % 15 === 0) saveGame();
+  }, 1000);
+}
+function saveGame(){
+  if(!G) return;
+  store.games[G.difficulty+"-"+G.index] = {
+    entries:G.entries, hinted:G.hinted, notes:G.notes,
+    mistakes: G.showWrong ? G.mistakes : 0,
+    hints:G.hints, elapsed:G.elapsed, completed:G.completed,
+    showErrors: G.showWrong && G.showErrors
+  };
+  store.last = {difficulty:G.difficulty, index:G.index};
+  persist();
+  G.started = true;
+  updateSaveLine();
+  scheduleSync();
+}
+function valueAt(i){ return G.given[i]!==0 ? G.given[i] : G.entries[i]; }
+function isFixed(i){ return G.given[i]!==0 || G.hinted[i]; }
+
+function pushUndo(){
+  G.undoStack.push({
+    entries:G.entries.slice(), hinted:G.hinted.slice(),
+    notes:G.notes.map(function(n){return n.slice();}),
+    mistakes:G.mistakes, hints:G.hints
+  });
+  if(G.undoStack.length>100) G.undoStack.shift();
+}
+function clearPeerNotes(cell, digit){
+  var r=Math.floor(cell/9), c=cell%9;
+  G.notes = G.notes.map(function(n,i){
+    if(i===cell) return n;
+    var ir=Math.floor(i/9), ic=i%9;
+    var sameBox = Math.floor(ir/3)===Math.floor(r/3) && Math.floor(ic/3)===Math.floor(c/3);
+    return (ir===r || ic===c || sameBox) ? n.filter(function(x){return x!==digit;}) : n;
+  });
+}
+function checkComplete(){
+  var done = G.entries.every(function(e,i){
+    return (G.given[i]!==0 ? G.given[i] : e) === G.answer[i];
+  });
+  if(done){ G.completed = true; G.modal = "complete"; }
+  return done;
+}
+function inputDigit(digit){
+  if(!G || G.paused || G.completed || G.modal || G.selected===null || isFixed(G.selected)) return;
+  var sel = G.selected;
+  if(G.memoMode){
+    if(G.entries[sel]!==0) return;
+    pushUndo();
+    var n = G.notes[sel];
+    G.notes[sel] = n.indexOf(digit)>=0
+      ? n.filter(function(x){return x!==digit;})
+      : n.concat(digit).sort();
+    renderGame(); saveGame(); return;
+  }
+  if(G.entries[sel]===digit) return;
+  pushUndo();
+  G.entries[sel] = digit;
+  G.notes[sel] = [];
+  /* 중급·고급은 정답일 때만 메모가 지워지면 정답 여부가 드러나므로 항상 지운다. */
+  if(!G.showWrong || digit===G.answer[sel]) clearPeerNotes(sel, digit);
+  if(G.showWrong && digit!==G.answer[sel]) G.mistakes++;
+  checkComplete();
+  renderGame(); saveGame();
+}
+function erase(){
+  if(!G || G.paused || G.completed || G.modal || G.selected===null || isFixed(G.selected)) return;
+  var sel = G.selected;
+  if(G.entries[sel]===0 && G.notes[sel].length===0) return;
+  pushUndo();
+  G.entries[sel] = 0; G.notes[sel] = [];
+  renderGame(); saveGame();
+}
+function useHint(){
+  if(!G || G.paused || G.completed || G.modal) return;
+  var cell = -1;
+  if(G.selected!==null && !isFixed(G.selected) && G.entries[G.selected]!==G.answer[G.selected])
+    cell = G.selected;
+  if(cell===-1)
+    cell = G.entries.findIndex(function(e,i){ return G.given[i]===0 && e!==G.answer[i]; });
+  if(cell===-1) return;
+  pushUndo();
+  var digit = G.answer[cell];
+  G.entries[cell] = digit;
+  G.hinted[cell] = true;
+  G.notes[cell] = [];
+  clearPeerNotes(cell, digit);
+  G.hints++;
+  G.selected = cell;
+  checkComplete();
+  renderGame(); saveGame();
+}
+function undo(){
+  if(!G || G.paused || G.completed || G.modal) return;
+  var last = G.undoStack.pop();
+  if(!last) return;
+  G.entries=last.entries; G.hinted=last.hinted; G.notes=last.notes;
+  G.mistakes=last.mistakes; G.hints=last.hints;
+  renderGame(); saveGame();
+}
+function restart(){
+  delete store.games[G.difficulty+"-"+G.index];
+  if(store.last && store.last.difficulty===G.difficulty && store.last.index===G.index)
+    store.last = null;
+  persist();
+  scheduleSync();
+  openGame(G.difficulty, G.index);
+}
+
+var ICONS = {
+  memo:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  erase:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>',
+  hint:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></svg>',
+  undo:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+  restart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>'
+};
+
+function renderGame(){
+  var remaining = G.entries.filter(function(e,i){ return G.given[i]===0 && e===0; }).length;
+  var counts = new Array(10).fill(0);
+  for(var i=0;i<81;i++){ var v=valueAt(i); if(v!==0) counts[v]++; }
+  var selRow = G.selected!==null ? Math.floor(G.selected/9) : -1;
+  var selCol = G.selected!==null ? G.selected%9 : -1;
+
+  var html = '<div class="game-top">' +
+    '<button type="button" class="back-btn" data-act="back">← 문제 목록</button>' +
+    '<div class="game-title" style="'+diffStyle(G.difficulty)+'"><span class="gt-diff">'+
+      labelOf(G.difficulty)+'</span> '+G.index+'번</div>' +
+    '<div class="timer" id="timer" aria-label="걸린 시간">'+fmtTime(G.elapsed)+'</div></div>';
+
+  html += '<div class="game-layout"><div class="board-wrap"><div class="board" role="grid" aria-label="스도쿠 보드">';
+  for(var j=0;j<81;j++){
+    var r=Math.floor(j/9), c=j%9, val=valueAt(j);
+    var isGiven = G.given[j]!==0, isHinted = G.hinted[j];
+    var wrong = G.showWrong && G.showErrors && !isGiven && !isHinted &&
+      G.entries[j]!==0 && G.entries[j]!==G.answer[j];
+    var isSel = G.selected===j;
+    var isPeer = G.selected!==null && !isSel &&
+      (r===selRow || c===selCol ||
+       (Math.floor(r/3)===Math.floor(selRow/3) && Math.floor(c/3)===Math.floor(selCol/3)));
+    var cls = ["cell",(c===2||c===5)?"br":"",(r===2||r===5)?"bb":"",
+      isGiven?"given":"", isHinted?"hinted":"",
+      isSel?"selected":(isPeer?"peer":""), wrong?"wrong":""].filter(Boolean).join(" ");
+    var inner;
+    if(val!==0) inner = val;
+    else if(G.notes[j].length){
+      inner = '<span class="notes">' + [1,2,3,4,5,6,7,8,9].map(function(n){
+        return '<span>'+(G.notes[j].indexOf(n)>=0?n:"")+'</span>'; }).join("") + '</span>';
+    } else inner = "";
+    html += '<button type="button" role="gridcell" class="'+cls+'" data-cell="'+j+
+      '" aria-label="'+(r+1)+'행 '+(c+1)+'열, '+
+      (val!==0 ? val+(isGiven?" (주어진 숫자)":"") : "빈칸")+'">'+inner+'</button>';
+  }
+  html += '</div>';
+  if(G.paused && !G.completed)
+    html += '<div class="pause-veil"><span>잠시 쉬는 중이에요</span>' +
+      '<button type="button" data-act="resume">이어서 풀기</button></div>';
+  html += '</div>';
+
+  html += '<div class="panel">';
+  html += '<div class="stats'+(G.showWrong?"":" stats-2")+'">' +
+    '<div class="stat"><div class="sv">'+remaining+'</div><div class="sl">남은 빈칸</div></div>' +
+    (G.showWrong ? '<div class="stat"><div class="sv">'+G.mistakes+'</div><div class="sl">실수</div></div>' : "") +
+    '<div class="stat"><div class="sv">'+G.hints+'</div><div class="sl">힌트 사용</div></div></div>';
+
+  html += '<div class="tools">' +
+    '<button type="button" class="tool" data-act="memo" aria-pressed="'+G.memoMode+'">'+ICONS.memo+'메모</button>' +
+    '<button type="button" class="tool" data-act="erase">'+ICONS.erase+'지우기</button>' +
+    '<button type="button" class="tool" data-act="hint">'+ICONS.hint+'힌트</button>' +
+    '<button type="button" class="tool" data-act="undo"'+(G.undoStack.length===0?" disabled":"")+'>'+ICONS.undo+'되돌리기</button>' +
+    '<button type="button" class="tool" data-act="pause">'+ICONS.pause+'일시정지</button></div>';
+
+  html += '<div class="pad" aria-label="숫자 패드">';
+  for(var d=1;d<=9;d++){
+    var left = Math.max(0, 9-counts[d]);
+    html += '<button type="button" class="pad-btn'+(G.memoMode?" memo-on":"")+'" data-digit="'+d+
+      '" aria-label="'+(G.memoMode?"메모 ":"")+d+' 입력, '+left+'개 남음"'+
+      ((left===0 && !G.memoMode)?" disabled":"")+'>'+d+
+      '<small>'+(left===0?"완성":left+"개 남음")+'</small></button>';
+  }
+  html += '</div>';
+
+  if(G.showWrong){
+    html += '<div class="check-row"><span class="cl">틀린 숫자 표시' +
+      '<span class="cd">정답과 다른 숫자를 빨갛게 보여줘요</span></span>' +
+      '<button type="button" class="switch" role="switch" data-act="toggle-errors" ' +
+      'aria-checked="'+G.showErrors+'" aria-label="틀린 숫자 표시"></button></div>';
+  } else {
+    html += '<div class="check-row"><span class="cl">'+labelOf(G.difficulty)+
+      '은 틀린 답을 알려주지 않아요<span class="cd">다 채워도 정답과 모두 맞아야 완성돼요</span></span></div>';
+  }
+
+  html += '<button type="button" class="tool row" data-act="restart-ask">'+ICONS.restart+'처음부터 다시</button>';
+  html += '<p class="save-line" id="save-line" aria-live="polite">'+
+    (nickname ? "풀던 상태가 서버에 자동으로 저장돼요. ("+esc(nickname)+")"
+              : G.started ? "풀던 상태가 이 기기에 자동으로 저장됐어요 ✓ 별명을 만들면 서버에도 저장돼요."
+                          : "풀던 상태는 이 기기에 자동으로 저장돼요. 별명을 만들면 서버에도 저장돼요.")+'</p>';
+  html += '<p class="keys-hint">키보드: 방향키로 칸 이동, 숫자 입력, 지우기는 Delete, 메모는 N 키를 눌러요.</p>';
+  html += '</div></div>';
+
+  if(G.modal==="complete"){
+    var colors=["#2e8b6e","#e0aa4e","#e08a9a","#7db9e8","#4cc2a8"];
+    html += '<div class="confetti" aria-hidden="true">';
+    for(var k=0;k<70;k++){
+      html += '<i style="left:'+(Math.random()*100)+'vw;background:'+colors[k%colors.length]+
+        ';animation-duration:'+(1.6+Math.random()*1.6)+'s;animation-delay:'+(Math.random()*0.5)+'s"></i>';
+    }
+    html += '</div>';
+    var hasNext = G.index<20;
+    html += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg></div>' +
+      '<h2>완성했어요!</h2><p>'+labelOf(G.difficulty)+' '+G.index+'번 문제를 <b>'+fmtTime(G.elapsed)+
+      '</b> 만에 풀었어요.<br>'+(G.showWrong?"실수 "+G.mistakes+"번 · ":"")+'힌트 '+G.hints+'번</p>' +
+      '<div class="modal-btns'+(hasNext?"":" single")+'">' +
+      '<button type="button" class="mbtn" data-act="back">문제 목록</button>' +
+      (hasNext ? '<button type="button" class="mbtn primary" data-act="next">다음 문제 풀기</button>' : "") +
+      '</div>' +
+      '<div class="modal-btns single" style="margin-top:9px">' +
+      '<button type="button" class="mbtn" data-act="ranking">랭킹 보기</button></div>' +
+      '</div></div>';
+  }
+  if(G.modal==="restart"){
+    html += '<div class="modal-bg" data-act-bg="close-modal"><div class="modal" role="dialog" aria-modal="true">' +
+      '<h2>처음부터 다시 풀까요?</h2><p>지금까지 입력한 숫자와 메모, 시간이 모두 지워져요.</p>' +
+      '<div class="modal-btns"><button type="button" class="mbtn" data-act="close-modal">계속 풀기</button>' +
+      '<button type="button" class="mbtn primary" data-act="restart">다시 시작</button></div></div></div>';
+  }
+
+  app.innerHTML = html;
+}
+
+/* ---------- 이벤트 ---------- */
+app.addEventListener("click", function(e){
+  var t = e.target.closest("[data-tab],[data-open],[data-cell],[data-digit],[data-act],[data-act-bg],[data-rank-tab]");
+  if(!t) return;
+  if(t.hasAttribute("data-rank-tab")){
+    rankTab = t.getAttribute("data-rank-tab");
+    loadRanking();
+    return;
+  }
+  if(t.hasAttribute("data-act")){
+    var preAct = t.getAttribute("data-act");
+    if(preAct==="register"){ doRegister(); return; }
+    if(preAct==="logout"){ doLogout(); return; }
+    if(preAct==="ranking"){ if(G) saveGame(); rankTab = G ? G.difficulty : tab; openRanking(); return; }
+    if(preAct==="home"){ view={screen:"home"}; window.scrollTo(0,0); renderHome(); return; }
+    if(preAct==="rank-retry"){ loadRanking(); return; }
+  }
+  if(t.hasAttribute("data-tab")){
+    tab = t.getAttribute("data-tab");
+    renderHome();
+    var picker = document.getElementById("picker");
+    if(picker) picker.scrollIntoView({behavior:"smooth", block:"nearest"});
+    return;
+  }
+  if(t.hasAttribute("data-open")){
+    var parts = t.getAttribute("data-open").split(":");
+    openGame(parts[0], Number(parts[1]));
+    return;
+  }
+  if(!G) return;
+  if(t.hasAttribute("data-cell")){
+    if(!G.paused && !G.modal){ G.selected = Number(t.getAttribute("data-cell")); renderGame(); }
+    return;
+  }
+  if(t.hasAttribute("data-digit")){ inputDigit(Number(t.getAttribute("data-digit"))); return; }
+  if(t.hasAttribute("data-act-bg")){
+    if(e.target === t){ G.modal = null; renderGame(); }
+    return;
+  }
+  var act = t.getAttribute("data-act");
+  if(act==="back"){ saveGame(); tab = G.difficulty; view={screen:"home"}; window.scrollTo(0,0); renderHome(); }
+  else if(act==="next"){ saveGame(); openGame(G.difficulty, G.index+1); }
+  else if(act==="memo"){ if(!G.modal){ G.memoMode = !G.memoMode; renderGame(); } }
+  else if(act==="erase") erase();
+  else if(act==="hint") useHint();
+  else if(act==="undo") undo();
+  else if(act==="pause"){ if(!G.completed && !G.modal){ saveGame(); G.paused = true; renderGame(); } }
+  else if(act==="resume"){ G.paused = false; renderGame(); }
+  else if(act==="toggle-errors"){ G.showErrors = !G.showErrors; renderGame(); saveGame(); }
+  else if(act==="restart-ask"){ G.modal = "restart"; renderGame(); }
+  else if(act==="close-modal"){ G.modal = null; renderGame(); }
+  else if(act==="restart") restart();
+});
+
+app.addEventListener("submit", function(e){
+  e.preventDefault();
+  doLogin();
+});
+
+document.addEventListener("keydown", function(e){
+  if(e.target && (e.target.tagName==="INPUT" || e.target.tagName==="TEXTAREA")) return;
+  if(!G || view.screen!=="game" || G.modal) return;
+  if(e.key>="1" && e.key<="9") inputDigit(Number(e.key));
+  else if(e.key==="Backspace" || e.key==="Delete" || e.key==="0"){ e.preventDefault(); erase(); }
+  else if(e.key.toLowerCase()==="n"){ G.memoMode = !G.memoMode; renderGame(); }
+  else if(e.key.indexOf("Arrow")===0){
+    e.preventDefault();
+    var cur = G.selected===null ? 0 : G.selected;
+    var r=Math.floor(cur/9), c=cur%9;
+    if(e.key==="ArrowUp") G.selected = Math.max(0,r-1)*9+c;
+    else if(e.key==="ArrowDown") G.selected = Math.min(8,r+1)*9+c;
+    else if(e.key==="ArrowLeft") G.selected = r*9+Math.max(0,c-1);
+    else if(e.key==="ArrowRight") G.selected = r*9+Math.min(8,c+1);
+    renderGame();
+  }
+});
+
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState==="hidden" && G){ saveGame(); syncToServer(true); }
+});
+window.addEventListener("pagehide", function(){
+  if(G) saveGame();
+  syncToServer(true);
+});
+
+renderHome();
+if(nickname){
+  /* 저장된 별명으로 자동 로그인: 서버 진행사항을 불러와 합쳐요. */
+  fetchProgress(nickname).then(function(r){
+    if(r.status === 200){
+      if(applyProgress(r.data && r.data.progress) && view.screen === "home") renderHome();
+      syncToServer(false);
+    } else if(r.status === 404 && !(r.data && r.data.error === "not found")){
+      setNickname(null);
+      if(view.screen === "home") renderHome();
+    }
+  }).catch(function(){ /* 오프라인이면 기기 기록으로 계속 풀어요 */ });
+}
+</script>
 </body>
 </html>

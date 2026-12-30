@@ -13,6 +13,15 @@ try {
   if (parsed && typeof parsed === 'object' && parsed.users) db = parsed;
 } catch (e) { /* 데이터 파일이 없으면 빈 상태로 시작 */ }
 
+// 옛 배포판 문제 데이터. 화면은 공유용과 같은 단일 index.html을 쓰지만,
+// 옛 배포판 형식(board/elapsedTime/completedFlag)으로 저장된 기록을
+// 공유용 형식(entries/elapsed/completed)으로 바꿀 때 주어진 숫자를 가려내는 데만 쓴다.
+let LEGACY_PUZZLES = null;
+try {
+  const raw = fs.readFileSync(path.join(PUBLIC_DIR, 'puzzles.js'), 'utf8');
+  LEGACY_PUZZLES = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+} catch (e) { /* 없으면 board를 그대로 entries로 옮긴다 */ }
+
 function save() {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
   const tmp = DATA_FILE + '.tmp';
@@ -72,14 +81,26 @@ function serveStatic(req, res, pathname) {
   });
 }
 
-// progress.completed(["easy-1", ...])와 completedByDifficulty({easy:[1]})를
-// 난이도별 완료 번호 목록으로 정규화한다.
+// 완료 목록을 난이도별 완료 번호 목록으로 정규화한다.
+// 공유용 형식(completed: [{difficulty, puzzleNumber, ...}], completedPuzzles: ["easy-1"])과
+// 옛 배포판 형식(completed: ["easy-1"], completedByDifficulty: {easy: [1]})을 모두 읽는다.
+// games 안에 완료로 표시된 문제도 완료로 센다.
 function normalizeCompleted(progress) {
   const byDiff = { easy: [], medium: [], hard: [] };
   const add = (diff, num) => {
     const n = Number(num);
     if (DIFFICULTIES.includes(diff) && Number.isInteger(n) && n >= 1 && n <= 20 && !byDiff[diff].includes(n)) {
       byDiff[diff].push(n);
+    }
+  };
+  const addItem = (item) => {
+    if (typeof item === 'string') {
+      const m = item.match(/^(easy|medium|hard)-(\d+)$/);
+      if (m) add(m[1], m[2]);
+    } else if (typeof item === 'number' && DIFFICULTIES.includes(progress.difficulty)) {
+      add(progress.difficulty, item);
+    } else if (item && typeof item === 'object') {
+      add(item.difficulty, item.puzzleNumber !== undefined ? item.puzzleNumber : item.index);
     }
   };
   if (progress && typeof progress === 'object') {
@@ -89,15 +110,12 @@ function normalizeCompleted(progress) {
         if (Array.isArray(cbd[diff])) cbd[diff].forEach((n) => add(diff, n));
       }
     }
-    const completed = progress.completed || progress.completedList;
-    if (Array.isArray(completed)) {
-      for (const item of completed) {
-        if (typeof item === 'string') {
-          const m = item.match(/^(easy|medium|hard)-(\d+)$/);
-          if (m) add(m[1], m[2]);
-        } else if (typeof item === 'number' && DIFFICULTIES.includes(progress.difficulty)) {
-          add(progress.difficulty, item);
-        }
+    for (const list of [progress.completed, progress.completedList, progress.completedPuzzles]) {
+      if (Array.isArray(list)) list.forEach(addItem);
+    }
+    if (progress.games && typeof progress.games === 'object') {
+      for (const [key, g] of Object.entries(progress.games)) {
+        if (g && (g.completed || g.completedFlag)) addItem(key);
       }
     }
   }
@@ -105,47 +123,179 @@ function normalizeCompleted(progress) {
   return byDiff;
 }
 
-// 진행사항을 저장하면서 랭킹 집계를 갱신한다.
-// bestTimes는 완료(completedFlag) 시에만, 그리고 더 빠를 때만 갱신한다.
-function updateRanking(user, progress) {
-  if (!progress || typeof progress !== 'object') return;
-  const byDiff = normalizeCompleted(progress);
-  const counts = {};
-  let total = 0;
-  for (const diff of DIFFICULTIES) {
-    counts[diff] = byDiff[diff].length;
-    total += counts[diff];
+// 문제 하나의 진행을 양쪽 형식이 모두 읽을 수 있는 형태로 맞춘다.
+// 공유용: entries/elapsed/completed, 옛 배포판: board/elapsedTime/completedFlag.
+function canonicalGame(key, g) {
+  if (!g || typeof g !== 'object') return g;
+  const m = String(key).match(/^(easy|medium|hard)-(\d+)$/);
+  const diff = m && m[1];
+  const num = m && Number(m[2]);
+  let entries = Array.isArray(g.entries) && g.entries.length === 81 ? g.entries.map(Number) : null;
+  const board = Array.isArray(g.board) && g.board.length === 81 ? g.board.map(Number) : null;
+  if (!entries && board) {
+    const legacy = LEGACY_PUZZLES && LEGACY_PUZZLES[diff] && LEGACY_PUZZLES[diff][num - 1];
+    const given = legacy && legacy.puzzle;
+    entries = board.map((v, i) => (given && given[i] !== '0' ? 0 : v));
   }
-  if (total === 0 && Number.isInteger(progress.completedCount)) total = progress.completedCount;
+  if (!entries) entries = new Array(81).fill(0);
+  const elapsed = Number(g.elapsed !== undefined ? g.elapsed : g.elapsedTime) || 0;
+  const completed = !!(g.completed || g.completedFlag);
+  return {
+    ...g,
+    entries,
+    board: board || entries.slice(),
+    hinted: Array.isArray(g.hinted) && g.hinted.length === 81 ? g.hinted.map(Boolean) : new Array(81).fill(false),
+    notes: Array.isArray(g.notes) && g.notes.length === 81 ? g.notes : Array.from({ length: 81 }, () => []),
+    mistakes: Number(g.mistakes) || 0,
+    hints: Number(g.hints) || 0,
+    elapsed,
+    elapsedTime: elapsed,
+    completed,
+    completedFlag: completed,
+    showErrors: g.showErrors !== false,
+  };
+}
 
-  user.bestTimes = user.bestTimes || {};
+// 진행사항 전체를 양쪽 형식이 모두 읽을 수 있는 형태로 맞춘다.
+// 어느 화면에서 저장했든 같은 별명 기록으로 이어지게 하는 호환 처리다.
+function canonicalProgress(progress) {
+  if (!progress || typeof progress !== 'object') return progress;
+  const games = {};
+  if (progress.games && typeof progress.games === 'object') {
+    for (const [key, g] of Object.entries(progress.games)) {
+      if (/^(easy|medium|hard)-\d+$/.test(key)) games[key] = canonicalGame(key, g);
+    }
+  }
+  const byDiff = normalizeCompleted({ ...progress, games });
+  // 완료 목록에는 있는데 games가 없는 문제는 완료 상태로 채워 넣는다.
+  for (const diff of DIFFICULTIES) {
+    for (const num of byDiff[diff]) {
+      const key = diff + '-' + num;
+      if (!games[key]) {
+        const fromList = Array.isArray(progress.completed)
+          ? progress.completed.find((c) => c && typeof c === 'object' && c.difficulty === diff && Number(c.puzzleNumber) === num)
+          : null;
+        games[key] = canonicalGame(key, {
+          entries: new Array(81).fill(0),
+          elapsed: (fromList && Number(fromList.elapsedSeconds)) || (progress.bestTimes && Number(progress.bestTimes[diff])) || 0,
+          mistakes: (fromList && Number(fromList.mistakes)) || 0,
+          completed: true,
+        });
+      } else {
+        games[key].completed = true;
+        games[key].completedFlag = true;
+      }
+    }
+  }
+  const completed = [];
+  const bestTimes = {};
   if (progress.bestTimes && typeof progress.bestTimes === 'object') {
     for (const diff of DIFFICULTIES) {
       const t = Number(progress.bestTimes[diff]);
-      if (t > 0 && (!user.bestTimes[diff] || t < user.bestTimes[diff])) user.bestTimes[diff] = t;
+      if (t > 0) bestTimes[diff] = t;
     }
   }
-  const diff = DIFFICULTIES.includes(progress.difficulty) ? progress.difficulty : '';
-  const elapsed = Number(progress.elapsedTime || progress.clearTime) || 0;
-  if (diff && (progress.completedFlag || progress.isComplete) && elapsed > 0) {
-    if (!user.bestTimes[diff] || elapsed < user.bestTimes[diff]) user.bestTimes[diff] = elapsed;
+  const mistakesByDifficulty = { easy: 0, medium: 0, hard: 0 };
+  let derivedMistakes = false;
+  for (const diff of DIFFICULTIES) {
+    for (const num of byDiff[diff]) {
+      const g = games[diff + '-' + num];
+      completed.push({ difficulty: diff, puzzleNumber: num, elapsedSeconds: g.elapsed || 0, mistakes: g.mistakes || 0 });
+      if (g.elapsed > 0 && (!bestTimes[diff] || g.elapsed < bestTimes[diff])) bestTimes[diff] = g.elapsed;
+      mistakesByDifficulty[diff] += g.mistakes || 0;
+      derivedMistakes = true;
+    }
+  }
+  if (!derivedMistakes && progress.mistakesByDifficulty && typeof progress.mistakesByDifficulty === 'object') {
+    for (const diff of DIFFICULTIES) {
+      const m = Number(progress.mistakesByDifficulty[diff]);
+      if (m > 0) mistakesByDifficulty[diff] = m;
+    }
+  }
+  const totalMistakes = DIFFICULTIES.reduce((sum, d) => sum + mistakesByDifficulty[d], 0)
+    || Number(progress.totalMistakes) || Number(progress.mistakes) || 0;
+  const difficulty = DIFFICULTIES.includes(progress.difficulty) ? progress.difficulty : 'easy';
+  const puzzleNumber = Number.isInteger(progress.puzzleNumber) && progress.puzzleNumber >= 1 && progress.puzzleNumber <= 20
+    ? progress.puzzleNumber : 1;
+  const current = games[difficulty + '-' + puzzleNumber];
+  const elapsedSeconds = Number(progress.elapsedSeconds !== undefined ? progress.elapsedSeconds : progress.elapsedTime)
+    || (current && current.elapsed) || 0;
+  return {
+    ...progress,
+    v: 1,
+    difficulty,
+    puzzleNumber,
+    board: Array.isArray(progress.board) && progress.board.length === 81
+      ? progress.board.map(Number)
+      : (current ? current.entries.slice() : new Array(81).fill(0)),
+    mistakes: totalMistakes,
+    totalMistakes,
+    mistakesByDifficulty,
+    elapsedSeconds,
+    elapsedTime: elapsedSeconds,
+    completedFlag: !!(current && current.completed),
+    completed,
+    completedPuzzles: completed.map((c) => c.difficulty + '-' + c.puzzleNumber),
+    completedByDifficulty: byDiff,
+    bestTimes,
+    clearTime: bestTimes[difficulty] || 0,
+    games,
+    last: progress.last && DIFFICULTIES.includes(progress.last.difficulty)
+      ? progress.last
+      : { difficulty, index: puzzleNumber },
+  };
+}
+
+// 진행사항을 저장하면서 랭킹 집계를 갱신한다.
+// 완료 수·최소시간·실수는 줄어들지 않게 기존 집계와 합친다(형식이 바뀌어도 기록이 사라지지 않게).
+function updateRanking(user, progress) {
+  if (!progress || typeof progress !== 'object') return;
+  const canonical = canonicalProgress(progress);
+  const prev = user.ranking || {};
+  const counts = {};
+  let total = 0;
+  for (const diff of DIFFICULTIES) {
+    const fromProgress = canonical.completedByDifficulty[diff].length;
+    const fromPrev = prev.completedByDifficulty ? Number(prev.completedByDifficulty[diff]) || 0 : 0;
+    counts[diff] = Math.max(fromProgress, fromPrev);
+    total += counts[diff];
+  }
+  if (total === 0 && Number.isInteger(progress.completedCount)) total = progress.completedCount;
+  if (total === 0 && Number.isInteger(prev.completedCount)) total = prev.completedCount;
+
+  user.bestTimes = user.bestTimes || {};
+  for (const source of [prev.bestTimes, canonical.bestTimes]) {
+    if (source && typeof source === 'object') {
+      for (const diff of DIFFICULTIES) {
+        const t = Number(source[diff]);
+        if (t > 0 && (!user.bestTimes[diff] || t < user.bestTimes[diff])) user.bestTimes[diff] = t;
+      }
+    }
+  }
+  const diff = DIFFICULTIES.includes(canonical.difficulty) ? canonical.difficulty : '';
+  if (diff && canonical.completedFlag && canonical.elapsedSeconds > 0) {
+    if (!user.bestTimes[diff] || canonical.elapsedSeconds < user.bestTimes[diff]) {
+      user.bestTimes[diff] = canonical.elapsedSeconds;
+    }
   }
 
   const mistakesByDifficulty = { easy: 0, medium: 0, hard: 0 };
-  if (progress.mistakesByDifficulty && typeof progress.mistakesByDifficulty === 'object') {
-    for (const d of DIFFICULTIES) {
-      const m = Number(progress.mistakesByDifficulty[d]);
-      if (m >= 0) mistakesByDifficulty[d] = m;
-    }
+  for (const d of DIFFICULTIES) {
+    mistakesByDifficulty[d] = Math.max(
+      Number(canonical.mistakesByDifficulty[d]) || 0,
+      prev.mistakesByDifficulty ? Number(prev.mistakesByDifficulty[d]) || 0 : 0,
+    );
   }
-  const totalMistakes = Number.isFinite(Number(progress.totalMistakes)) && progress.totalMistakes !== undefined
-    ? Number(progress.totalMistakes)
-    : (DIFFICULTIES.reduce((sum, d) => sum + mistakesByDifficulty[d], 0) || Number(progress.mistakes) || 0);
+  const totalMistakes = Math.max(
+    DIFFICULTIES.reduce((sum, d) => sum + mistakesByDifficulty[d], 0),
+    Number(canonical.totalMistakes) || 0,
+    Number(prev.mistakes) || 0,
+  );
 
   const bestValues = DIFFICULTIES.map((d) => user.bestTimes[d]).filter((t) => t > 0);
   user.ranking = {
     nickname: user.nickname,
-    difficulty: diff,
+    difficulty: diff || prev.difficulty || '',
     completedCount: total,
     completedByDifficulty: counts,
     clearTime: (diff && user.bestTimes[diff]) || (bestValues.length ? Math.min(...bestValues) : 0),
@@ -202,14 +352,14 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathname === '/api/login') {
     const { nickname } = await readBody(req);
     if (!db.users[nickname]) return sendJson(res, 404, { error: '없는 별명이에요. 먼저 별명을 만들어 주세요' });
-    return sendJson(res, 200, { ok: true, nickname, progress: db.users[nickname].progress });
+    return sendJson(res, 200, { ok: true, nickname, progress: canonicalProgress(db.users[nickname].progress) });
   }
 
   if (req.method === 'PUT' && pathname === '/api/progress') {
     const { nickname, progress } = await readBody(req);
     if (!db.users[nickname]) return sendJson(res, 404, { error: '없는 별명이에요' });
-    db.users[nickname].progress = progress;
-    updateRanking(db.users[nickname], progress);
+    db.users[nickname].progress = canonicalProgress(progress);
+    updateRanking(db.users[nickname], db.users[nickname].progress);
     save();
     return sendJson(res, 200, { ok: true });
   }
@@ -217,7 +367,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/api/progress') {
     const nickname = url.searchParams.get('nickname');
     if (!db.users[nickname]) return sendJson(res, 404, { error: '없는 별명이에요' });
-    return sendJson(res, 200, { ok: true, nickname, progress: db.users[nickname].progress });
+    return sendJson(res, 200, { ok: true, nickname, progress: canonicalProgress(db.users[nickname].progress) });
   }
 
   if (req.method === 'GET' && pathname === '/api/ranking') {
@@ -231,5 +381,19 @@ const server = http.createServer(async (req, res) => {
 
   return sendJson(res, 404, { error: 'not found' });
 });
+
+// 시작할 때 기존 기록을 양쪽 형식이 모두 읽을 수 있는 형태로 맞추고 랭킹을 다시 집계한다.
+// 기록을 지우거나 초기화하지 않으며, 완료 수·최소시간·실수는 줄어들지 않게 합친다.
+try {
+  let migrated = false;
+  for (const user of Object.values(db.users)) {
+    if (user && user.progress) {
+      user.progress = canonicalProgress(user.progress);
+      updateRanking(user, user.progress);
+      migrated = true;
+    }
+  }
+  if (migrated) save();
+} catch (e) { console.error('progress migration failed', e && e.message); }
 
 server.listen(PORT, () => console.log('listening', PORT));
