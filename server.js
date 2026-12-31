@@ -246,14 +246,70 @@ function canonicalProgress(progress) {
   };
 }
 
+// 완료한 문제별 클리어 시간을 뽑는다. 문제별 랭킹의 원본이다.
+// games에 완료로 표시되고 경과시간이 있는 문제와, completed 목록에
+// 문제별 elapsedSeconds가 적힌 문제를 쓴다.
+// 완료 목록에만 있어 games가 빈 칸으로 채워진 자리표시 기록은
+// 난이도 최소시간이 복사됐을 수 있어 문제별 시간으로 세지 않는다.
+function puzzleRecords(progress, trustCompletedList) {
+  const records = {};
+  if (!progress || typeof progress !== 'object') return records;
+  const canonical = canonicalProgress(progress);
+  const add = (diff, num, elapsed, mistakes) => {
+    const n = Number(num);
+    const t = Number(elapsed) || 0;
+    if (!DIFFICULTIES.includes(diff) || !Number.isInteger(n) || n < 1 || n > 20 || t <= 0) return;
+    const key = diff + '-' + n;
+    if (!records[key] || t < records[key].elapsedSeconds) {
+      records[key] = {
+        difficulty: diff,
+        puzzleNumber: n,
+        elapsedSeconds: t,
+        clearTime: t,
+        mistakes: Number(mistakes) || 0,
+      };
+    }
+  };
+  for (const c of canonical.completed) {
+    const g = canonical.games[c.difficulty + '-' + c.puzzleNumber];
+    const hasEntries = g && Array.isArray(g.entries) && g.entries.some((v) => Number(v) !== 0);
+    const hasBoard = g && Array.isArray(g.board) && g.board.some((v) => Number(v) !== 0);
+    if (hasEntries || hasBoard) add(c.difficulty, c.puzzleNumber, c.elapsedSeconds, c.mistakes);
+  }
+  // 원본 completed 목록에 문제별 시간이 직접 적힌 경우도 반영한다.
+  if (Array.isArray(progress.completed)) {
+    for (const c of progress.completed) {
+      if (c && typeof c === 'object' && Number(c.elapsedSeconds) > 0) {
+        const g = canonical.games[c.difficulty + '-' + Number(c.puzzleNumber)];
+        const placeholder = g && Array.isArray(g.entries) && g.entries.every((v) => Number(v) === 0)
+          && Array.isArray(g.board) && g.board.every((v) => Number(v) === 0);
+        // 방금 제출된 원본의 completed 목록 시간은 문제별 시간이 맞다.
+        // 저장돼 있던 기록을 다시 읽을 때는 자리표시 기록을 거른다.
+        if (trustCompletedList || !placeholder) add(c.difficulty, c.puzzleNumber, c.elapsedSeconds, c.mistakes);
+      }
+    }
+  }
+  return records;
+}
+
 // 진행사항을 저장하면서 랭킹 집계를 갱신한다.
 // games 전체가 담긴 현재 형식이면 그 기록을 기준으로 다시 계산한다(잘못 섞인 기록을 지울 수 있게).
 // 옛 형식이면 완료 수·최소시간·실수가 줄어들지 않게 기존 집계와 합친다.
-function updateRanking(user, progress) {
+function updateRanking(user, progress, trustCompletedList) {
   if (!progress || typeof progress !== 'object') return;
   const canonical = canonicalProgress(progress);
   const fullFormat = !!(progress.games && typeof progress.games === 'object');
   const prev = fullFormat ? {} : (user.ranking || {});
+
+  // 문제별 클리어 시간. 전체 형식이 담긴 기록이면 그 기록 기준으로 다시 계산하고,
+  // 옛 형식이면 기존 문제별 기록과 합쳐 문제마다 가장 빠른 시간을 남긴다.
+  const puzzleTimes = fullFormat ? {} : { ...(prev.puzzleTimes || user.puzzleTimes || {}) };
+  for (const [key, record] of Object.entries(puzzleRecords(progress, trustCompletedList))) {
+    if (!puzzleTimes[key] || record.elapsedSeconds < puzzleTimes[key].elapsedSeconds) {
+      puzzleTimes[key] = record;
+    }
+  }
+  user.puzzleTimes = puzzleTimes;
   const counts = {};
   let total = 0;
   for (const diff of DIFFICULTIES) {
@@ -302,10 +358,40 @@ function updateRanking(user, progress) {
     completedByDifficulty: counts,
     clearTime: (diff && user.bestTimes[diff]) || (bestValues.length ? Math.min(...bestValues) : 0),
     bestTimes: user.bestTimes,
+    puzzleTimes,
     mistakes: totalMistakes,
     mistakesByDifficulty,
     updatedAt: Date.now(),
   };
+}
+
+// 문제 하나의 랭킹. 그 문제를 완료한 별명만 클리어 시간 빠른 순으로 보여준다.
+// 저장된 집계(puzzleTimes)가 없어도 진행사항에 문제별 시간이 있으면 반영한다.
+function puzzleRankingList(difficulty, puzzleNumber) {
+  const key = difficulty + '-' + puzzleNumber;
+  const list = [];
+  for (const user of Object.values(db.users)) {
+    if (!user || !user.nickname) continue;
+    let record = (user.ranking && user.ranking.puzzleTimes && user.ranking.puzzleTimes[key])
+      || (user.puzzleTimes && user.puzzleTimes[key]) || null;
+    if (!record && user.progress) record = puzzleRecords(user.progress)[key] || null;
+    if (!record || !(record.elapsedSeconds > 0)) continue;
+    const counts = user.ranking && user.ranking.completedByDifficulty;
+    list.push({
+      nickname: user.nickname,
+      difficulty,
+      puzzleNumber,
+      clearTime: record.elapsedSeconds,
+      elapsedSeconds: record.elapsedSeconds,
+      mistakes: Number(record.mistakes) || 0,
+      completedCount: counts ? (Number(counts[difficulty]) || 0) : null,
+    });
+  }
+  list.sort((a, b) =>
+    a.clearTime - b.clearTime
+    || a.mistakes - b.mistakes
+    || String(a.nickname).localeCompare(String(b.nickname)));
+  return list;
 }
 
 function rankingList(difficulty) {
@@ -346,7 +432,7 @@ const server = http.createServer(async (req, res) => {
     const { nickname } = await readBody(req);
     if (!validNickname(nickname)) return sendJson(res, 400, { error: '별명은 2~12자 한글·영문·숫자만 가능해요' });
     if (db.users[nickname]) return sendJson(res, 409, { error: '이미 있는 별명이에요. 로그인해 주세요' });
-    db.users[nickname] = { nickname, progress: null, ranking: null, bestTimes: {}, createdAt: Date.now() };
+    db.users[nickname] = { nickname, progress: null, ranking: null, bestTimes: {}, puzzleTimes: {}, createdAt: Date.now() };
     save();
     return sendJson(res, 201, { ok: true, nickname });
   }
@@ -361,7 +447,7 @@ const server = http.createServer(async (req, res) => {
     const { nickname, progress } = await readBody(req);
     if (!db.users[nickname]) return sendJson(res, 404, { error: '없는 별명이에요' });
     db.users[nickname].progress = canonicalProgress(progress);
-    updateRanking(db.users[nickname], db.users[nickname].progress);
+    updateRanking(db.users[nickname], progress, true);
     save();
     return sendJson(res, 200, { ok: true });
   }
@@ -374,7 +460,26 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/ranking') {
     const difficulty = url.searchParams.get('difficulty') || '';
-    return sendJson(res, 200, { ok: true, difficulty: difficulty || null, ranking: rankingList(difficulty) });
+    const puzzleParam = url.searchParams.get('puzzleNumber') || url.searchParams.get('puzzle') || '';
+    const puzzleNumber = Number(puzzleParam);
+    // 문제별 랭킹: ?difficulty=easy&puzzleNumber=1
+    if (DIFFICULTIES.includes(difficulty) && Number.isInteger(puzzleNumber) && puzzleNumber >= 1 && puzzleNumber <= 20) {
+      return sendJson(res, 200, {
+        ok: true, difficulty, puzzleNumber,
+        ranking: puzzleRankingList(difficulty, puzzleNumber),
+      });
+    }
+    if (puzzleParam) return sendJson(res, 400, { error: '문제 번호는 난이도와 함께 1~20으로 지정해 주세요' });
+    // 난이도만 지정하면 그 난이도 20문제의 문제별 랭킹을 함께 준다.
+    // ranking(난이도별 집계)은 이전 화면 호환을 위해 그대로 둔다.
+    const body = { ok: true, difficulty: difficulty || null, ranking: rankingList(difficulty) };
+    if (DIFFICULTIES.includes(difficulty)) {
+      body.puzzles = Array.from({ length: 20 }, (_, i) => ({
+        puzzleNumber: i + 1,
+        ranking: puzzleRankingList(difficulty, i + 1),
+      }));
+    }
+    return sendJson(res, 200, body);
   }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && !pathname.startsWith('/api/')) {
