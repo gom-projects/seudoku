@@ -1,6 +1,6 @@
 # 스도쿠 (공유용)
 
-서버 주소에서 바로 플레이하는 스도쿠 게임이다. 별명을 만들면 진행사항이 서버에 저장돼 다른 기기에서도 이어할 수 있고, 문제별 랭킹을 볼 수 있다. 로그인 없이도 이 기기 브라우저 저장만으로 플레이할 수 있다.
+서버 주소에서 바로 플레이하는 스도쿠 게임이다. 별명을 만들면 진행사항이 서버에 저장돼 다른 기기에서도 이어할 수 있고, 진행률 랭킹과 문제별 랭킹을 볼 수 있다. 로그인 없이도 이 기기 브라우저 저장만으로 플레이할 수 있다.
 
 - 플레이 주소: https://mandu-seudoku.oowhoo.duckdns.org
 - 저장소: https://github.com/gom-projects/seudoku
@@ -13,7 +13,7 @@
 - 난이도: 초급(빈칸 35)·중급(45)·고급(55), 각 20문제. 모든 문제는 유일해가 보장되도록 미리 생성해 검증한 데이터다.
 - 규칙: 초급만 틀린 숫자를 표시하고 실수를 세며, 중급·고급은 틀려도 알려주지 않는다. 숫자 패드·키보드 입력, 지우기, 메모, 타이머, 문제 선택/다음 문제, 완료 판정이 있다.
 - 별명: 비밀번호 없이 2~12자 한글·영문·숫자로 만든다. 이미 있는 별명은 만들 수 없고(409), 로그인하면 기기에 남은 이전 진행사항을 비우고 그 별명의 서버 진행사항만 불러온다. 로그아웃하면 기기 진행사항을 비우며 서버 기록은 그대로 남는다. 별명은 브라우저에 기억돼 재방문 시 자동 로그인한다.
-- 랭킹: 문제별 랭킹이다. 난이도 탭과 문제 번호(1~20)를 고르면 그 문제를 완료한 별명이 클리어 시간 빠른 순 → 실수 적은 순으로 보인다. 기존 진행사항에 문제별 완료 시간이 있으면 그대로 반영하고, 별명·진행사항 데이터는 보존한다.
+- 랭킹: 진행률 랭킹과 문제별 랭킹이 있다. 로그인 상태 홈에는 전체 진행률 1~5등(1등은 왕관 표시)이 보이고, 랭킹 화면에서는 전체·초급·중급·고급 진행률 순위(완료 수 많은 순 → 실수 적은 순)를 볼 수 있다. 문제별 랭킹은 난이도 탭과 문제 번호(1~20)를 고르면 그 문제를 완료한 별명이 실수 1번마다 3초, 힌트 1번마다 5초 벌점을 더한 시간(클리어 시간 + 실수×3초 + 힌트×5초) 빠른 순으로 보이며, 실수·힌트 횟수와 각각의 벌점·원래 시간도 함께 표시한다. 힌트 기록이 없는 옛 기록은 힌트 0회로 처리한다. 기존 진행사항에 문제별 완료 시간이 있으면 그대로 반영하고, 별명·진행사항 데이터는 보존한다.
 
 ## API
 
@@ -21,7 +21,8 @@
 - `POST /api/login` `{nickname}` → 200 `{progress}` / 404
 - `GET /api/progress?nickname=` → 200 `{progress}` / 404
 - `PUT /api/progress` `{nickname, progress}` → 200 / 404. 서버는 공유용 형식(`games`의 `entries`/`elapsed`/`completed`, `completed` 객체 목록, `completedPuzzles`)과 옛 배포판 형식(`games`의 `board`/`elapsedTime`/`completedFlag`, `completed` 문자열 목록, `completedByDifficulty`)을 모두 받아 양쪽이 읽을 수 있는 형태로 맞춰 저장한다. 어느 화면에서 저장했든 같은 별명 기록으로 이어지며, `games` 전체가 담긴 현재 형식이면 랭킹 집계를 그 기록 기준으로 다시 계산한다(잘못 섞인 기록을 지울 수 있게). 서버 시작 시 기존 기록도 같은 형태로 맞추고 랭킹을 다시 집계하되, 기록을 초기화하지 않는다.
-- `GET /api/ranking?difficulty=easy|medium|hard&puzzleNumber=1~20` → 그 문제의 랭킹(클리어 시간 빠른 순). 항목: `nickname`, `difficulty`, `puzzleNumber`, `clearTime`, `elapsedSeconds`, `mistakes`, `completedCount`.
+- `GET /api/ranking?scope=progress&difficulty=all|easy|medium|hard` → 진행률 랭킹(완료 수 많은 순 → 실수 적은 순). 항목: `nickname`, `difficulty`, `completedCount`, `total`(전체 60, 난이도별 20), `percent`, `mistakes`.
+- `GET /api/ranking?difficulty=easy|medium|hard&puzzleNumber=1~20` → 그 문제의 랭킹(실수 벌점 반영 시간 빠른 순). 항목: `nickname`, `difficulty`, `puzzleNumber`, `clearTime`, `elapsedSeconds`, `mistakes`, `hints`, `mistakePenaltySeconds`(실수×3), `hintPenaltySeconds`(힌트×5), `penaltySeconds`(벌점 합계), `adjustedTime`(클리어 시간+벌점 합계), `completedCount`.
 - `GET /api/ranking?difficulty=easy|medium|hard` → 그 난이도 20문제의 문제별 랭킹 `puzzles:[{puzzleNumber, ranking:[...]}]`와 이전 화면 호환용 난이도별 집계 `ranking`을 함께 준다. `GET /api/ranking` → 전체 집계.
 
 ## 실행 방법

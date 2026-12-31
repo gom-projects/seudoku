@@ -227,14 +227,35 @@
     font-variant-numeric:tabular-nums}
   .rank-row.top1 .rank-no{color:var(--medium)}
   .rank-name{font-weight:800; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  .rank-name .me-tag{font-size:11px; font-weight:800; color:#fff; background:var(--accent);
+  .me-tag{font-size:11px; font-weight:800; color:#fff; background:var(--accent);
     border-radius:99px; padding:2px 7px; margin-left:6px; vertical-align:2px}
-  @media (prefers-color-scheme: dark){ .rank-name .me-tag{color:#10201a} }
+  @media (prefers-color-scheme: dark){ .me-tag{color:#10201a} }
   .rank-sub{color:var(--muted); font-size:12.5px; font-weight:600; margin-top:2px}
   .rank-time{font-size:20px; font-weight:900; font-variant-numeric:tabular-nums; text-align:right}
   .rank-time small{display:block; font-size:11px; color:var(--muted); font-weight:700; margin-top:1px}
   .rank-empty{padding:36px 20px; text-align:center; color:var(--muted); line-height:1.65; font-size:14.5px}
   .rank-empty .abtn{margin-top:14px}
+  .rank-mode-tabs{display:grid; grid-template-columns:repeat(2,1fr); gap:9px; margin:16px 0 0}
+  .rank-mode-tab{border:2px solid var(--line); background:var(--surface); border-radius:13px;
+    padding:12px; font-weight:800; font-size:15.5px; color:var(--muted)}
+  .rank-mode-tab.selected{border-color:var(--accent); background:var(--accent-soft); color:var(--accent)}
+  .rank-progress-tabs{display:grid; grid-template-columns:repeat(4,1fr); gap:9px; margin:14px 0}
+  .rank-progress-tab{border:2px solid var(--line); background:var(--surface); border-radius:13px;
+    padding:12px 4px; font-weight:800; font-size:15.5px; color:var(--muted)}
+  .rank-progress-tab.selected{border-color:var(--accent); background:var(--accent-soft); color:var(--accent)}
+  .home-rank{margin-top:14px; border-top:1px solid var(--line); padding-top:12px}
+  .home-rank-title{font-weight:800; font-size:15px; margin:0 0 8px}
+  .home-rank-list{display:grid; gap:2px}
+  .home-rank-row{display:grid; grid-template-columns:38px minmax(0,1fr) auto; gap:10px; align-items:center;
+    padding:7px 8px; border-radius:10px}
+  .home-rank-row.me{background:var(--accent-soft)}
+  .home-rank-no{font-size:16px; font-weight:900; text-align:center; color:var(--muted);
+    font-variant-numeric:tabular-nums}
+  .home-rank-row.top1 .home-rank-no{font-size:19px}
+  .home-rank-name{font-weight:800; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .home-rank-meta{color:var(--muted); font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; text-align:right}
+  .home-rank-meta b{color:var(--ink); font-size:15px}
+  .home-rank-empty{color:var(--muted); font-size:13.5px; line-height:1.55; margin:0}
 
   @media (max-width:760px){
     .wrap{padding:16px 13px 34px}
@@ -316,7 +337,7 @@
 /* 해답이 유일한 퍼즐 60개 (난이도별 20개). puzzle의 0은 빈칸.
    진행 상태는 이 기기의 브라우저(localStorage)에 저장되고,
    별명으로 로그인하면 서버(mandu-seudoku.oowhoo.duckdns.org)에도 저장돼요.
-   랭킹은 문제별 클리어 시간 빠른 순이에요. */
+   랭킹은 진행률 순위와, 실수 벌점(1번에 +3초)과 힌트 벌점(1번에 +5초)을 더한 문제별 시간 순이에요. */
 var PUZZLES = {"easy": [{"puzzle": "007392085600804090082060030071640309000903008093178560320700840100406900706289053", "solution": "417392685635814297982567431871645329564923718293178564329751846158436972746289153"}, {"puzzle": "010783002570000013839001607290506100400897306067024500700060001023415768100302005", "solution": "614783952572649813839251647298536174451897326367124589745968231923415768186372495"}, {"puzzle": "709400600041000950050900008006294010420316097010570264500602089298150340004809705", "solution": "789425631641783952352961478876294513425316897913578264537642189298157346164839725"}, {"puzzle": "685039012072160803091007004854000000060070200207901408903700080508340027026598340", "solution": "685439712472165893391287654854623179169874235237951468943712586518346927726598341"}, {"puzzle": "002030741587002009004060082240507013001680420763241005420300050075020034010954070", "solution": "692835741587412369134769582248597613951683427763241895429378156875126934316954278"}, {"puzzle": "240080007008500042306010900407800213900400608862001409713628004680000721020179830", "solution": "245983167198567342376214985457896213931452678862731459713628594689345721524179836"}, {"puzzle": "200514900406028000819376405060843050945761032000209047104030078500007000037480200", "solution": "273514986456928713819376425762843159945761832381259647194632578528197364637485291"}, {"puzzle": "053071260004562090902803005007190050090624700180735900071380409608209507009000601", "solution": "853971264714562893962843175427198356395624718186735942571386429648219537239457681"}, {"puzzle": "065080730900135024301720985750602390800004506009570042006000010003850469070061053", "solution": "265489731987135624341726985754612398812394576639578142596243817123857469478961253"}, {"puzzle": "320090560040000238006020014609008701714005309283917005865034100100600003032009876", "solution": "328491567941576238576823914659348721714265389283917645865734192197682453432159876"}, {"puzzle": "390408006408001029125030084830564100641097203759310600500006030083000002210040075", "solution": "397428516468751329125639784832564197641897253759312648574286931983175462216943875"}, {"puzzle": "692700040715804600804520791003000104560019002000603089450100038109047006006905417", "solution": "692731845715894623834526791973258164568419372241673589457162938189347256326985417"}, {"puzzle": "300008040604910500070000968002480690016793425403000100968002304537040216001370850", "solution": "329568741684917532175234968752481693816793425493625187968152374537849216241376859"}, {"puzzle": "010028507520367190006015203765140982280500004003780605040051020900630000108079006", "solution": "319428567524367198876915243765143982281596734493782615647851329952634871138279456"}, {"puzzle": "600800020000649703080120590102530607368274009040006802907482005504360070806090014", "solution": "679853421251649783483127596192538647368274159745916832917482365524361978836795214"}, {"puzzle": "704200359005070642000543710070658031058001006001097825013980000060735190097000203", "solution": "784216359135879642926543718279658431358421976641397825413982567862735194597164283"}, {"puzzle": "530904700617830590029001008200009051070540283300200047703085106065003000042697805", "solution": "538964712617832594429751368284379651971546283356218947793485126865123479142697835"}, {"puzzle": "600800000020050003080000201452367190700510640001248035300192586815730009090085317", "solution": "673821954129654873584973261452367198738519642961248735347192586815736429296485317"}, {"puzzle": "653407020080030600947600308725803406006752810010960502039000000172046085004095001", "solution": "653487129281539647947621358725813496496752813318964572539178264172346985864295731"}, {"puzzle": "800560000467819250900020000302000091140390002700201385070608014601954728500072930", "solution": "823567149467819253915423867352786491148395672796241385279638514631954728584172936"}], "medium": [{"puzzle": "090010508006700400520400709300050002150030080600240005700820000968570201030060050", "solution": "497312568816795423523486719384159672152637984679248135745821396968573241231964857"}, {"puzzle": "090506007700090030250007900510300700000709000930002648865003072409078500070005000", "solution": "394526187786491235251837964518364729642789351937152648865913472429678513173245896"}, {"puzzle": "006000500002951086100300900800600001060489002090010803480000679500006038600000245", "solution": "936278514742951386158364927875632491361489752294517863483125679529746138617893245"}, {"puzzle": "008043000037010549009005003001604020900500006800120090000000032085279060402080057", "solution": "258943671637812549149765283571694328924538716863127495796451832385279164412386957"}, {"puzzle": "900105002006423800230000060005010020490030000300700006609047200000006794800091653", "solution": "978165432516423879234879165765914328492638517381752946659347281123586794847291653"}, {"puzzle": "100000063008000402270003581039000800617385200080070006706092000901000624003400000", "solution": "195248763368751492274963581539624817617385249482179356746592138951837624823416975"}, {"puzzle": "054000100098000406710003800040902085802007604009800020003090008401508900005046200", "solution": "354689172298715436716423859147962385832157694569834721673291548421578963985346217"}, {"puzzle": "023060001007108040500790006000203704400879005000406390096305000340600020070040600", "solution": "823564971967138542514792836689253714431879265752416398196325487345687129278941653"}, {"puzzle": "900000042000907508012003600100060005069000471030102906023000050708200063051008009", "solution": "975816342346927518812543697187469235269385471534172986623791854798254163451638729"}, {"puzzle": "600000790190000504057900060720490810000007950081025407000000081800001640403000205", "solution": "634512798198736524257948163725493816346187952981625437569274381872351649413869275"}, {"puzzle": "000200030000043280402700610083000091050007842020105006261800903398600000040000060", "solution": "875216439619543287432798615783462591156937842924185376261874953398651724547329168"}, {"puzzle": "020070300053000089001060045290030408034720010000405000906000003302806100008340097", "solution": "429578361653214789781963245295631478834729516167485932946157823372896154518342697"}, {"puzzle": "040000035809350706003706490972000000050002879008500320700000140080001950400900600", "solution": "647189235829354716513726498972843561354612879168597324795268143286431957431975682"}, {"puzzle": "008001092506049000902000051300000000060090070195030200621580009809100507703004800", "solution": "478351692516249738932678451387412965264895173195736284621587349849163527753924816"}, {"puzzle": "009030020207000040034800010468003090790624508003000700900008100100507309380201000", "solution": "819435627257916843634872915468753291791624538523189764976348152142567389385291476"}, {"puzzle": "100647985000300000000902703020400010003000050010006009381564000047100508290780001", "solution": "132647985976358124458912763829475316763891452514236879381564297647129538295783641"}, {"puzzle": "800026079506009410097350200000167090750090100000503000970035000002900004100600930", "solution": "831426579526789413497351268248167395753892146619543827974235681362918754185674932"}, {"puzzle": "493000675600005230020306004372040500001007080046000020000520300060783100000004850", "solution": "493812675617495238528376914372648591951237486846951723184529367265783149739164852"}, {"puzzle": "073014000950000020006005107090000800085790600060843950010400000008162005000589310", "solution": "273614589951378426846925137194256873385791642762843951519437268438162795627589314"}, {"puzzle": "850000073007046009060830245400082537000400000700093028020060084109000000608054000", "solution": "854219673237546819961837245496182537382475961715693428523961784149728356678354192"}], "hard": [{"puzzle": "004900600000006040700025310000540000305000000001000908000104020197200000030008000", "solution": "524931687913786245786425319879542136365819472241367958658194723197253864432678591"}, {"puzzle": "800200000001000064000400805000600300520010000100708002000000009065920700290000400", "solution": "854269173931587264672431895789652341526314987143798652317846529465923718298175436"}, {"puzzle": "007000200030008690580000000000000020006405009904000106800052910001000083000010000", "solution": "617539248432178695589246371358961724176425839924387156843652917261794583795813462"}, {"puzzle": "490000800050030001080905004013040580240000010000600000000070000004000020809050600", "solution": "491726853652438971387915264913247586246583719578691342165372498734869125829154637"}, {"puzzle": "245000010000040000906007000070005900050002004009080053000000140002400009000090508", "solution": "245869317781543296936127485874635921653912874129784653598376142312458769467291538"}, {"puzzle": "002387000000050031008060000001700060000000180960000700070000603800000024000604900", "solution": "152387496697452831348169257281745369734296185965831742479528613816973524523614978"}, {"puzzle": "900580000100060300006003008860200000009070000370005620600000004050100090000307000", "solution": "943582167187469352526713948865231479219674835374895621632958714758146293491327586"}, {"puzzle": "020000000006000010809072600400000000278000509100900204080000047000790000000140003", "solution": "524631798736859412819472635495267381278314569163985274681523947342798156957146823"}, {"puzzle": "000005200020600000000000089000000004073400000004718062900500006006040073000030590", "solution": "369185247827694135415327689281963754673452918594718362938571426156249873742836591"}, {"puzzle": "400006100000790000039000680050009300962000005070000208000600000820050903005000000", "solution": "487326159516798432239514687158279346962843715374165298793681524821457963645932871"}, {"puzzle": "800060930000003506013400000150000000000500004000040600000804097980000003070000820", "solution": "845267931297183546613459782154692378369578214728341659536824197982715463471936825"}, {"puzzle": "000000090008907000400030005030108000000006041016020080800600070570000000600092008", "solution": "362584197158967234497231865934158726285376941716429583823615479579843612641792358"}, {"puzzle": "392000000010000000040000397060043070200000900080009260000830000007010050008904000", "solution": "392467581715398426846521397569243178273186945481759263624835719937612854158974632"}, {"puzzle": "070050000000000003000000146013800500758000031000000000340006000060001090120405070", "solution": "671354982984162753532798146213847569758629431496513827347986215865271394129435678"}, {"puzzle": "004207109008000402027300000005000007400008020801090000000100005000006740000703000", "solution": "654287139318965472927314586265431897439578621871692354783149265192856743546723918"}, {"puzzle": "250900600307010009100000050570001020000000040032060000095000010000030094000500002", "solution": "258974631347615289169823457574391826681752943932468175795246318826137594413589762"}, {"puzzle": "080400500000007000470093002000042000600000050000008029092100000060004003048020001", "solution": "283461597916257834475893612839542176624719358157638429392186745561974283748325961"}, {"puzzle": "007000005000100000060000203002015000503480000009000002020004100900020070780051006", "solution": "197263485235148769468579213642915837573482691819637542326794158951826374784351926"}, {"puzzle": "020500060100000008400000000509210000010008400600004090060009007000800930904005001", "solution": "827591364196432578453687219549213786712968453638754192365129847271846935984375621"}, {"puzzle": "000030400000008627080007000350004000009000800010900230000079500006300001107000900", "solution": "675231498431598627982467315358624179269713854714985236843179562596342781127856943"}]};
 
 var DIFFS = [
@@ -381,10 +402,14 @@ function statusOf(diff, index){
    백엔드: https://mandu-seudoku.oowhoo.duckdns.org
    POST /api/register {nickname} (201/409/400), POST /api/login {nickname} (200/404),
    GET /api/progress?nickname=, PUT /api/progress {nickname, progress},
-   GET /api/ranking?difficulty=&puzzleNumber= → {ranking:[{nickname,difficulty,puzzleNumber,clearTime,mistakes}]}
+   GET /api/ranking?scope=progress&difficulty=all|easy|medium|hard
+     → {ranking:[{nickname,completedCount,total,percent,mistakes}]} (진행률 순위)
+   GET /api/ranking?difficulty=&puzzleNumber=
+     → {ranking:[{nickname,difficulty,puzzleNumber,clearTime,mistakes,hints,penaltySeconds,adjustedTime}]}
    GET /api/ranking?difficulty= → {puzzles:[{puzzleNumber,ranking:[...]}]} (그 난이도 20문제 문제별 랭킹)
    비밀번호 없이 별명만으로 로그인해요. 같은 별명은 다시 만들 수 없어요. */
-var API_BASE = "https://mandu-seudoku.oowhoo.duckdns.org";
+var API_BASE = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+  ? location.origin : "https://mandu-seudoku.oowhoo.duckdns.org";
 var NICK_KEY = "seudoku-nickname";
 var nickname = null;
 try{ nickname = localStorage.getItem(NICK_KEY) || null; }catch(e){}
@@ -392,6 +417,9 @@ var authMsg = "", authOk = false, authBusy = false;
 var syncState = "";           // "", "saving", "saved", "error"
 var syncTimer = null, syncInFlight = false, syncQueued = false;
 var rankTab = "easy", rankPuzzle = 1, rankState = "idle", rankPuzzles = [], rankError = "";
+var rankMode = "progress", rankProgressTab = "all";
+var rankProgressState = "idle", rankProgressRows = [], rankProgressError = "";
+var homeRankState = "idle", homeRankRows = [];
 
 function apiFetch(path, options){
   options = options || {};
@@ -440,7 +468,7 @@ function buildProgress(){
     var diff = parts[0], idx = Number(parts[1]);
     if(g && g.completed){
       completed.push({difficulty:diff, puzzleNumber:idx,
-        elapsedSeconds:g.elapsed|0, mistakes:g.mistakes|0});
+        elapsedSeconds:g.elapsed|0, mistakes:g.mistakes|0, hints:g.hints|0});
       totalMistakes += g.mistakes|0;
       if((g.elapsed|0) > 0 && (!bestTimes[diff] || g.elapsed < bestTimes[diff]))
         bestTimes[diff] = g.elapsed|0;
@@ -613,16 +641,85 @@ function doLogin(){
 }
 function doLogout(){
   setNickname(null); syncState = ""; authMsg = ""; authOk = false;
+  homeRankState = "idle"; homeRankRows = [];
   resetStore();
   renderHome();
 }
 
 /* ---------- 랭킹 ---------- */
+function progressRowsFrom(data){
+  var list = (data && Array.isArray(data.ranking)) ? data.ranking : [];
+  return list.map(function(e){
+    return {nickname:String(e.nickname || ""),
+      completedCount:Number(e.completedCount) || 0,
+      total:Number(e.total) || 60,
+      percent:Number(e.percent) || 0,
+      mistakes:Number(e.mistakes) || 0};
+  }).filter(function(e){ return e.nickname && e.completedCount > 0; })
+    .sort(function(a,b){
+      return b.completedCount - a.completedCount ||
+        a.mistakes - b.mistakes ||
+        a.nickname.localeCompare(b.nickname);
+    });
+}
+function loadHomeRanking(){
+  if(homeRankState === "loading" || homeRankState === "ready") return;
+  homeRankState = "loading";
+  apiFetch("/api/ranking?scope=progress&difficulty=all")
+    .then(function(r){
+      if(r.status < 200 || r.status >= 300) throw new Error("bad status");
+      homeRankRows = progressRowsFrom(r.data).slice(0,5);
+      homeRankState = "ready";
+      if(view.screen === "home") renderHome();
+    })
+    .catch(function(){
+      homeRankState = "error";
+      if(view.screen === "home") renderHome();
+    });
+}
+function homeRankingHtml(){
+  var html = '<div class="home-rank"><p class="home-rank-title">전체 진행률 랭킹</p>';
+  if(homeRankState === "loading" || homeRankState === "idle"){
+    html += '<p class="home-rank-empty">랭킹을 불러오는 중이에요…</p>';
+  } else if(homeRankState === "error"){
+    html += '<p class="home-rank-empty">랭킹을 불러오지 못했어요.</p>';
+  } else if(homeRankRows.length === 0){
+    html += '<p class="home-rank-empty">아직 완료 기록이 없어요. 문제를 완성하면 여기에 올라가요.</p>';
+  } else {
+    html += '<div class="home-rank-list">';
+    homeRankRows.forEach(function(e, i){
+      var mine = nickname && e.nickname === nickname;
+      html += '<div class="home-rank-row'+(i===0?" top1":"")+(mine?" me":"")+'">' +
+        '<div class="home-rank-no">'+(i===0 ? "👑" : (i+1))+'</div>' +
+        '<div class="home-rank-name">'+esc(e.nickname)+
+          (mine ? '<span class="me-tag">나</span>' : "")+'</div>' +
+        '<div class="home-rank-meta"><b>'+e.completedCount+'/'+e.total+'</b> · '+e.percent+'%</div></div>';
+    });
+    html += '</div>';
+  }
+  return html + '</div>';
+}
 function openRanking(){
   view = {screen:"ranking"};
   window.scrollTo(0,0);
   renderRanking();
-  loadRanking();
+  if(rankMode === "progress") loadProgressRanking(); else loadRanking();
+}
+function loadProgressRanking(){
+  rankProgressState = "loading"; rankProgressError = "";
+  renderRanking();
+  apiFetch("/api/ranking?scope=progress&difficulty="+encodeURIComponent(rankProgressTab))
+    .then(function(r){
+      if(r.status < 200 || r.status >= 300) throw new Error("bad status");
+      rankProgressRows = progressRowsFrom(r.data);
+      rankProgressState = "ready";
+      if(view.screen === "ranking") renderRanking();
+    })
+    .catch(function(){
+      rankProgressState = "error";
+      rankProgressError = "랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+      if(view.screen === "ranking") renderRanking();
+    });
 }
 function loadRanking(){
   rankState = "loading"; rankError = "";
@@ -634,14 +731,26 @@ function loadRanking(){
       rankPuzzles = puzzles.map(function(pz){
         var list = Array.isArray(pz.ranking) ? pz.ranking : [];
         return {puzzleNumber:Number(pz.puzzleNumber), rows:list.map(function(e){
+          var clear = Number(e.clearTimeSeconds || e.clearTime || e.elapsedSeconds) || 0;
+          var mistakes = (e.mistakes === undefined || e.mistakes === null ? null : Number(e.mistakes));
+          var hints = (e.hints === undefined || e.hints === null ? 0 : Number(e.hints) || 0);
+          var mistakePenalty = (e.mistakePenaltySeconds === undefined || e.mistakePenaltySeconds === null
+            ? (mistakes || 0) * 3 : Number(e.mistakePenaltySeconds) || 0);
+          var hintPenalty = (e.hintPenaltySeconds === undefined || e.hintPenaltySeconds === null
+            ? hints * 5 : Number(e.hintPenaltySeconds) || 0);
+          var penalty = (e.penaltySeconds === undefined || e.penaltySeconds === null
+            ? mistakePenalty + hintPenalty : Number(e.penaltySeconds) || 0);
+          var adjusted = Number(e.adjustedTime) || (clear + penalty);
           return {nickname:String(e.nickname || ""),
-            best:Number(e.clearTimeSeconds || e.clearTime || e.elapsedSeconds) || 0,
+            best:adjusted, clearTime:clear, penaltySeconds:penalty, hints:hints,
+            mistakePenaltySeconds:mistakePenalty, hintPenaltySeconds:hintPenalty,
             completedCount:(e.completedCount === undefined || e.completedCount === null ? null : Number(e.completedCount)),
-            mistakes:(e.mistakes === undefined || e.mistakes === null ? null : Number(e.mistakes))};
-        }).filter(function(e){ return e.nickname && e.best > 0; })
+            mistakes:mistakes};
+        }).filter(function(e){ return e.nickname && e.clearTime > 0; })
           .sort(function(a,b){
             return a.best - b.best ||
               (a.mistakes||0) - (b.mistakes||0) ||
+              a.clearTime - b.clearTime ||
               a.nickname.localeCompare(b.nickname);
           })};
       });
@@ -659,12 +768,43 @@ function rankRowsFor(puzzleNumber){
     if(rankPuzzles[i].puzzleNumber === puzzleNumber) return rankPuzzles[i].rows;
   return [];
 }
-function renderRanking(){
-  stopTimer(); G = null;
+function progressLabel(key){
+  return key === "all" ? "전체" : labelOf(key);
+}
+function renderProgressRanking(html){
+  html += '<div class="intro"><h1>'+progressLabel(rankProgressTab)+' 진행률 랭킹</h1></div>';
+  html += '<div class="rank-progress-tabs" role="tablist" aria-label="진행률 범위">';
+  ["all","easy","medium","hard"].forEach(function(key){
+    html += '<button type="button" role="tab" class="rank-progress-tab'+
+      (rankProgressTab===key?" selected":"")+'" aria-selected="'+(rankProgressTab===key)+
+      '" data-rank-progress-tab="'+key+'">'+progressLabel(key)+'</button>';
+  });
+  html += '</div>';
+  html += '<p class="rank-note">완료한 문제가 많은 순이에요. 완료 수가 같으면 실수가 적은 순이에요.</p>';
+  html += '<div class="rank-list">';
+  if(rankProgressState === "loading" || rankProgressState === "idle"){
+    html += '<div class="rank-empty">랭킹을 불러오는 중이에요…</div>';
+  } else if(rankProgressState === "error"){
+    html += '<div class="rank-empty">'+esc(rankProgressError)+'<br>' +
+      '<button type="button" class="abtn primary" data-act="rank-retry">다시 불러오기</button></div>';
+  } else if(rankProgressRows.length === 0){
+    html += '<div class="rank-empty">아직 '+progressLabel(rankProgressTab)+' 진행률 기록이 없어요.<br>' +
+      '별명으로 로그인해서 문제를 완성하면 여기에 올라가요.</div>';
+  } else {
+    rankProgressRows.forEach(function(e, i){
+      var mine = nickname && e.nickname === nickname;
+      html += '<div class="rank-row'+(i===0?" top1":"")+(mine?" me":"")+'">' +
+        '<div class="rank-no">'+(i===0 ? "👑" : (i+1))+'</div>' +
+        '<div><div class="rank-name">'+esc(e.nickname)+
+          (mine ? '<span class="me-tag">나</span>' : "")+'</div>' +
+          '<div class="rank-sub">실수 '+e.mistakes+'번</div></div>' +
+        '<div class="rank-time">'+e.percent+'%<small>완료 '+e.completedCount+'/'+e.total+'</small></div></div>';
+    });
+  }
+  return html + '</div>';
+}
+function renderPuzzleRanking(html){
   var rows = rankRowsFor(rankPuzzle);
-  var html = '<div class="game-top">' +
-    '<button type="button" class="back-btn" data-act="home">← 문제 목록</button>' +
-    '<div class="game-title">랭킹</div></div>';
   html += '<div class="intro"><h1>'+labelOf(rankTab)+' '+rankPuzzle+'번 문제 랭킹</h1></div>';
   html += '<div class="rank-tabs" role="tablist" aria-label="난이도">';
   DIFFS.forEach(function(d){
@@ -681,8 +821,8 @@ function renderRanking(){
       ' data-rank-puzzle="'+n+'">'+n+'</button>';
   }
   html += '</div>';
-  html += '<p class="rank-note">'+labelOf(rankTab)+' '+rankPuzzle+'번 문제를 가장 빨리 푼 시간 순이에요. ' +
-    '별명으로 로그인해서 이 문제를 완성하면 여기에 올라가요.</p>';
+  html += '<p class="rank-note">'+labelOf(rankTab)+' '+rankPuzzle+'번 문제 기록이에요. ' +
+    '실수 1번마다 3초, 힌트 1번마다 5초 벌점을 더한 시간 순이에요.</p>';
   html += '<div class="rank-list">';
   if(rankState === "loading" || rankState === "idle"){
     html += '<div class="rank-empty">랭킹을 불러오는 중이에요…</div>';
@@ -696,17 +836,30 @@ function renderRanking(){
     rows.forEach(function(e, i){
       var mine = nickname && e.nickname === nickname;
       var sub = [];
-      if(e.mistakes !== null) sub.push("실수 "+e.mistakes+"번");
+      if(e.mistakes !== null) sub.push("실수 "+e.mistakes+"회 +"+e.mistakePenaltySeconds+"초 · 힌트 "+e.hints+"회 +"+e.hintPenaltySeconds+"초");
+      sub.push("원래 시간 "+fmtTime(e.clearTime));
       if(e.completedCount !== null) sub.push(labelOf(rankTab)+" 완료 "+e.completedCount+"문제");
       html += '<div class="rank-row'+(i===0?" top1":"")+(mine?" me":"")+'">' +
         '<div class="rank-no">'+(i+1)+'</div>' +
         '<div><div class="rank-name">'+esc(e.nickname)+
           (mine ? '<span class="me-tag">나</span>' : "")+'</div>' +
-          (sub.length ? '<div class="rank-sub">'+sub.join(" · ")+'</div>' : "")+'</div>' +
-        '<div class="rank-time">'+fmtTime(e.best)+'<small>클리어 시간</small></div></div>';
+          '<div class="rank-sub">'+sub.join(" · ")+'</div></div>' +
+        '<div class="rank-time">'+fmtTime(e.best)+'<small>벌점 반영 시간</small></div></div>';
     });
   }
-  html += '</div>';
+  return html + '</div>';
+}
+function renderRanking(){
+  stopTimer(); G = null;
+  var html = '<div class="game-top">' +
+    '<button type="button" class="back-btn" data-act="home">← 문제 목록</button>' +
+    '<div class="game-title">랭킹</div></div>';
+  html += '<div class="rank-mode-tabs" role="tablist" aria-label="랭킹 종류">' +
+    '<button type="button" role="tab" class="rank-mode-tab'+(rankMode==="progress"?" selected":"")+
+      '" aria-selected="'+(rankMode==="progress")+'" data-rank-mode="progress">진행률 랭킹</button>' +
+    '<button type="button" role="tab" class="rank-mode-tab'+(rankMode==="puzzle"?" selected":"")+
+      '" aria-selected="'+(rankMode==="puzzle")+'" data-rank-mode="puzzle">문제별 랭킹</button></div>';
+  html = rankMode === "progress" ? renderProgressRanking(html) : renderPuzzleRanking(html);
   app.innerHTML = html;
 }
 
@@ -731,9 +884,8 @@ function renderHome(){
       '<span class="spacer"></span>' +
       '<button type="button" class="abtn primary" data-act="ranking">랭킹 보기</button>' +
       '<button type="button" class="abtn" data-act="logout">로그아웃</button></div>' +
-      '<p class="a-desc">진행사항이 서버에 저장돼서 다른 기기에서도 별명으로 로그인하면 이어서 풀 수 있어요. ' +
-      '문제를 완성하면 그 문제의 클리어 시간으로 문제별 랭킹에 올라가요. ' +
-      '로그아웃하면 이 기기의 진행사항은 비워지고, 서버 기록은 그대로 남아요.</p>' +
+      '<p class="a-desc">진행사항이 서버에 저장돼서 다른 기기에서도 별명으로 로그인하면 이어서 풀 수 있어요.</p>' +
+      homeRankingHtml() +
       (authMsg ? '<p class="a-msg'+(authOk?" ok":"")+'" aria-live="polite">'+esc(authMsg)+'</p>' : "") +
       '</div>';
   } else {
@@ -812,6 +964,7 @@ function renderHome(){
     '별명으로 로그인하면 서버에도 저장돼 다른 기기에서 이어 풀고 랭킹에도 오를 수 있어요.</p>';
 
   app.innerHTML = html;
+  if(nickname) loadHomeRanking();
 }
 
 /* ---------- 게임 ---------- */
@@ -1080,8 +1233,18 @@ function renderGame(){
 
 /* ---------- 이벤트 ---------- */
 app.addEventListener("click", function(e){
-  var t = e.target.closest("[data-tab],[data-open],[data-cell],[data-digit],[data-act],[data-act-bg],[data-rank-tab],[data-rank-puzzle]");
+  var t = e.target.closest("[data-tab],[data-open],[data-cell],[data-digit],[data-act],[data-act-bg],[data-rank-tab],[data-rank-puzzle],[data-rank-mode],[data-rank-progress-tab]");
   if(!t) return;
+  if(t.hasAttribute("data-rank-mode")){
+    rankMode = t.getAttribute("data-rank-mode");
+    if(rankMode === "progress") loadProgressRanking(); else loadRanking();
+    return;
+  }
+  if(t.hasAttribute("data-rank-progress-tab")){
+    rankProgressTab = t.getAttribute("data-rank-progress-tab");
+    loadProgressRanking();
+    return;
+  }
   if(t.hasAttribute("data-rank-tab")){
     rankTab = t.getAttribute("data-rank-tab");
     loadRanking();
@@ -1096,9 +1259,9 @@ app.addEventListener("click", function(e){
     var preAct = t.getAttribute("data-act");
     if(preAct==="register"){ doRegister(); return; }
     if(preAct==="logout"){ doLogout(); return; }
-    if(preAct==="ranking"){ if(G) saveGame(); rankTab = G ? G.difficulty : tab; rankPuzzle = G ? G.index : 1; openRanking(); return; }
-    if(preAct==="home"){ view={screen:"home"}; window.scrollTo(0,0); renderHome(); return; }
-    if(preAct==="rank-retry"){ loadRanking(); return; }
+    if(preAct==="ranking"){ if(G) saveGame(); rankMode = G ? "puzzle" : "progress"; if(!G) rankProgressTab = "all"; rankTab = G ? G.difficulty : tab; rankPuzzle = G ? G.index : 1; openRanking(); return; }
+    if(preAct==="home"){ view={screen:"home"}; homeRankState = "idle"; window.scrollTo(0,0); renderHome(); return; }
+    if(preAct==="rank-retry"){ if(rankMode === "progress") loadProgressRanking(); else loadRanking(); return; }
   }
   if(t.hasAttribute("data-tab")){
     tab = t.getAttribute("data-tab");
@@ -1123,7 +1286,7 @@ app.addEventListener("click", function(e){
     return;
   }
   var act = t.getAttribute("data-act");
-  if(act==="back"){ saveGame(); tab = G.difficulty; view={screen:"home"}; window.scrollTo(0,0); renderHome(); }
+  if(act==="back"){ saveGame(); tab = G.difficulty; view={screen:"home"}; homeRankState = "idle"; window.scrollTo(0,0); renderHome(); }
   else if(act==="next"){ saveGame(); openGame(G.difficulty, G.index+1); }
   else if(act==="memo"){ if(!G.modal){ G.memoMode = !G.memoMode; renderGame(); } }
   else if(act==="erase") erase();

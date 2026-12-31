@@ -6,6 +6,8 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || '/data/data.json';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
+const MISTAKE_PENALTY_SECONDS = 3; // 문제별 랭킹: 실수 1번마다 3초 벌점
+const HINT_PENALTY_SECONDS = 5; // 문제별 랭킹: 힌트 1번마다 5초 벌점
 
 let db = { users: {} };
 try {
@@ -179,6 +181,7 @@ function canonicalProgress(progress) {
           entries: new Array(81).fill(0),
           elapsed: (fromList && Number(fromList.elapsedSeconds)) || (progress.bestTimes && Number(progress.bestTimes[diff])) || 0,
           mistakes: (fromList && Number(fromList.mistakes)) || 0,
+          hints: (fromList && Number(fromList.hints)) || 0,
           completed: true,
         });
       } else {
@@ -200,7 +203,7 @@ function canonicalProgress(progress) {
   for (const diff of DIFFICULTIES) {
     for (const num of byDiff[diff]) {
       const g = games[diff + '-' + num];
-      completed.push({ difficulty: diff, puzzleNumber: num, elapsedSeconds: g.elapsed || 0, mistakes: g.mistakes || 0 });
+      completed.push({ difficulty: diff, puzzleNumber: num, elapsedSeconds: g.elapsed || 0, mistakes: g.mistakes || 0, hints: g.hints || 0 });
       if (g.elapsed > 0 && (!bestTimes[diff] || g.elapsed < bestTimes[diff])) bestTimes[diff] = g.elapsed;
       mistakesByDifficulty[diff] += g.mistakes || 0;
       derivedMistakes = true;
@@ -255,7 +258,7 @@ function puzzleRecords(progress, trustCompletedList) {
   const records = {};
   if (!progress || typeof progress !== 'object') return records;
   const canonical = canonicalProgress(progress);
-  const add = (diff, num, elapsed, mistakes) => {
+  const add = (diff, num, elapsed, mistakes, hints) => {
     const n = Number(num);
     const t = Number(elapsed) || 0;
     if (!DIFFICULTIES.includes(diff) || !Number.isInteger(n) || n < 1 || n > 20 || t <= 0) return;
@@ -267,6 +270,7 @@ function puzzleRecords(progress, trustCompletedList) {
         elapsedSeconds: t,
         clearTime: t,
         mistakes: Number(mistakes) || 0,
+        hints: Number(hints) || 0,
       };
     }
   };
@@ -274,7 +278,7 @@ function puzzleRecords(progress, trustCompletedList) {
     const g = canonical.games[c.difficulty + '-' + c.puzzleNumber];
     const hasEntries = g && Array.isArray(g.entries) && g.entries.some((v) => Number(v) !== 0);
     const hasBoard = g && Array.isArray(g.board) && g.board.some((v) => Number(v) !== 0);
-    if (hasEntries || hasBoard) add(c.difficulty, c.puzzleNumber, c.elapsedSeconds, c.mistakes);
+    if (hasEntries || hasBoard) add(c.difficulty, c.puzzleNumber, c.elapsedSeconds, c.mistakes, c.hints);
   }
   // 원본 completed 목록에 문제별 시간이 직접 적힌 경우도 반영한다.
   if (Array.isArray(progress.completed)) {
@@ -285,7 +289,7 @@ function puzzleRecords(progress, trustCompletedList) {
           && Array.isArray(g.board) && g.board.every((v) => Number(v) === 0);
         // 방금 제출된 원본의 completed 목록 시간은 문제별 시간이 맞다.
         // 저장돼 있던 기록을 다시 읽을 때는 자리표시 기록을 거른다.
-        if (trustCompletedList || !placeholder) add(c.difficulty, c.puzzleNumber, c.elapsedSeconds, c.mistakes);
+        if (trustCompletedList || !placeholder) add(c.difficulty, c.puzzleNumber, c.elapsedSeconds, c.mistakes, c.hints);
       }
     }
   }
@@ -304,8 +308,11 @@ function updateRanking(user, progress, trustCompletedList) {
   // 문제별 클리어 시간. 전체 형식이 담긴 기록이면 그 기록 기준으로 다시 계산하고,
   // 옛 형식이면 기존 문제별 기록과 합쳐 문제마다 가장 빠른 시간을 남긴다.
   const puzzleTimes = fullFormat ? {} : { ...(prev.puzzleTimes || user.puzzleTimes || {}) };
+  const adjustedOf = (r) => r.elapsedSeconds
+    + (Number(r.mistakes) || 0) * MISTAKE_PENALTY_SECONDS
+    + (Number(r.hints) || 0) * HINT_PENALTY_SECONDS;
   for (const [key, record] of Object.entries(puzzleRecords(progress, trustCompletedList))) {
-    if (!puzzleTimes[key] || record.elapsedSeconds < puzzleTimes[key].elapsedSeconds) {
+    if (!puzzleTimes[key] || adjustedOf(record) < adjustedOf(puzzleTimes[key])) {
       puzzleTimes[key] = record;
     }
   }
@@ -377,18 +384,62 @@ function puzzleRankingList(difficulty, puzzleNumber) {
     if (!record && user.progress) record = puzzleRecords(user.progress)[key] || null;
     if (!record || !(record.elapsedSeconds > 0)) continue;
     const counts = user.ranking && user.ranking.completedByDifficulty;
+    const mistakes = Number(record.mistakes) || 0;
+    const hints = Number(record.hints) || 0;
+    const mistakePenaltySeconds = mistakes * MISTAKE_PENALTY_SECONDS;
+    const hintPenaltySeconds = hints * HINT_PENALTY_SECONDS;
+    const penaltySeconds = mistakePenaltySeconds + hintPenaltySeconds;
     list.push({
       nickname: user.nickname,
       difficulty,
       puzzleNumber,
       clearTime: record.elapsedSeconds,
       elapsedSeconds: record.elapsedSeconds,
-      mistakes: Number(record.mistakes) || 0,
+      mistakes,
+      hints,
+      mistakePenaltySeconds,
+      hintPenaltySeconds,
+      penaltySeconds,
+      adjustedTime: record.elapsedSeconds + penaltySeconds,
       completedCount: counts ? (Number(counts[difficulty]) || 0) : null,
     });
   }
   list.sort((a, b) =>
-    a.clearTime - b.clearTime
+    a.adjustedTime - b.adjustedTime
+    || a.mistakes - b.mistakes
+    || a.clearTime - b.clearTime
+    || String(a.nickname).localeCompare(String(b.nickname)));
+  return list;
+}
+
+// 진행률 랭킹. difficulty가 'all'이면 전체 60문제, 난이도면 그 난이도 20문제 기준이다.
+// 정렬: 완료 수 많은 순 → 실수 적은 순 → 별명 순.
+function progressRankingList(difficulty) {
+  const isAll = difficulty === 'all';
+  const total = isAll ? 60 : 20;
+  const list = [];
+  for (const user of Object.values(db.users)) {
+    if (!user || !user.nickname || !user.ranking) continue;
+    const r = user.ranking;
+    const counts = r.completedByDifficulty || {};
+    const completedCount = isAll
+      ? (DIFFICULTIES.reduce((sum, d) => sum + (Number(counts[d]) || 0), 0) || Number(r.completedCount) || 0)
+      : (Number(counts[difficulty]) || 0);
+    if (completedCount <= 0) continue;
+    const mistakes = isAll
+      ? (Number(r.mistakes) || 0)
+      : (r.mistakesByDifficulty ? Number(r.mistakesByDifficulty[difficulty]) || 0 : 0);
+    list.push({
+      nickname: user.nickname,
+      difficulty,
+      completedCount,
+      total,
+      percent: Math.round((completedCount / total) * 1000) / 10,
+      mistakes,
+    });
+  }
+  list.sort((a, b) =>
+    b.completedCount - a.completedCount
     || a.mistakes - b.mistakes
     || String(a.nickname).localeCompare(String(b.nickname)));
   return list;
@@ -462,6 +513,17 @@ const server = http.createServer(async (req, res) => {
     const difficulty = url.searchParams.get('difficulty') || '';
     const puzzleParam = url.searchParams.get('puzzleNumber') || url.searchParams.get('puzzle') || '';
     const puzzleNumber = Number(puzzleParam);
+    // 진행률 랭킹: ?scope=progress&difficulty=all|easy|medium|hard
+    if (url.searchParams.get('scope') === 'progress') {
+      const scopeDifficulty = difficulty || 'all';
+      if (scopeDifficulty !== 'all' && !DIFFICULTIES.includes(scopeDifficulty)) {
+        return sendJson(res, 400, { error: '진행률 랭킹 난이도는 all|easy|medium|hard 중 하나예요' });
+      }
+      return sendJson(res, 200, {
+        ok: true, scope: 'progress', difficulty: scopeDifficulty,
+        ranking: progressRankingList(scopeDifficulty),
+      });
+    }
     // 문제별 랭킹: ?difficulty=easy&puzzleNumber=1
     if (DIFFICULTIES.includes(difficulty) && Number.isInteger(puzzleNumber) && puzzleNumber >= 1 && puzzleNumber <= 20) {
       return sendJson(res, 200, {
