@@ -5,7 +5,10 @@ const path = require('path');
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || '/data/data.json';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DIFFICULTIES = ['easy', 'medium', 'hard'];
+const DIFFICULTY_COUNTS = { beginner: 20, easy: 50, medium: 20, hard: 20 };
+const DIFFICULTIES = Object.keys(DIFFICULTY_COUNTS);
+const TOTAL_PUZZLES = DIFFICULTIES.reduce((sum, d) => sum + DIFFICULTY_COUNTS[d], 0); // 110
+const cellCount = (diff) => (diff === 'beginner' ? 36 : 81); // 초초급은 6×6, 나머지는 9×9
 const MISTAKE_PENALTY_SECONDS = 3; // 문제별 랭킹: 실수 1번마다 3초 벌점
 const HINT_PENALTY_SECONDS = 5; // 문제별 랭킹: 힌트 1번마다 5초 벌점
 
@@ -88,16 +91,16 @@ function serveStatic(req, res, pathname) {
 // 옛 배포판 형식(completed: ["easy-1"], completedByDifficulty: {easy: [1]})을 모두 읽는다.
 // games 안에 완료로 표시된 문제도 완료로 센다.
 function normalizeCompleted(progress) {
-  const byDiff = { easy: [], medium: [], hard: [] };
+  const byDiff = Object.fromEntries(DIFFICULTIES.map((d) => [d, []]));
   const add = (diff, num) => {
     const n = Number(num);
-    if (DIFFICULTIES.includes(diff) && Number.isInteger(n) && n >= 1 && n <= 20 && !byDiff[diff].includes(n)) {
+    if (DIFFICULTIES.includes(diff) && Number.isInteger(n) && n >= 1 && n <= DIFFICULTY_COUNTS[diff] && !byDiff[diff].includes(n)) {
       byDiff[diff].push(n);
     }
   };
   const addItem = (item) => {
     if (typeof item === 'string') {
-      const m = item.match(/^(easy|medium|hard)-(\d+)$/);
+      const m = item.match(/^(beginner|easy|medium|hard)-(\d+)$/);
       if (m) add(m[1], m[2]);
     } else if (typeof item === 'number' && DIFFICULTIES.includes(progress.difficulty)) {
       add(progress.difficulty, item);
@@ -129,25 +132,26 @@ function normalizeCompleted(progress) {
 // 공유용: entries/elapsed/completed, 옛 배포판: board/elapsedTime/completedFlag.
 function canonicalGame(key, g) {
   if (!g || typeof g !== 'object') return g;
-  const m = String(key).match(/^(easy|medium|hard)-(\d+)$/);
+  const m = String(key).match(/^(beginner|easy|medium|hard)-(\d+)$/);
   const diff = m && m[1];
   const num = m && Number(m[2]);
-  let entries = Array.isArray(g.entries) && g.entries.length === 81 ? g.entries.map(Number) : null;
-  const board = Array.isArray(g.board) && g.board.length === 81 ? g.board.map(Number) : null;
+  const cells = cellCount(diff);
+  let entries = Array.isArray(g.entries) && g.entries.length === cells ? g.entries.map(Number) : null;
+  const board = Array.isArray(g.board) && g.board.length === cells ? g.board.map(Number) : null;
   if (!entries && board) {
     const legacy = LEGACY_PUZZLES && LEGACY_PUZZLES[diff] && LEGACY_PUZZLES[diff][num - 1];
     const given = legacy && legacy.puzzle;
     entries = board.map((v, i) => (given && given[i] !== '0' ? 0 : v));
   }
-  if (!entries) entries = new Array(81).fill(0);
+  if (!entries) entries = new Array(cells).fill(0);
   const elapsed = Number(g.elapsed !== undefined ? g.elapsed : g.elapsedTime) || 0;
   const completed = !!(g.completed || g.completedFlag);
   return {
     ...g,
     entries,
     board: board || entries.slice(),
-    hinted: Array.isArray(g.hinted) && g.hinted.length === 81 ? g.hinted.map(Boolean) : new Array(81).fill(false),
-    notes: Array.isArray(g.notes) && g.notes.length === 81 ? g.notes : Array.from({ length: 81 }, () => []),
+    hinted: Array.isArray(g.hinted) && g.hinted.length === cells ? g.hinted.map(Boolean) : new Array(cells).fill(false),
+    notes: Array.isArray(g.notes) && g.notes.length === cells ? g.notes : Array.from({ length: cells }, () => []),
     mistakes: Number(g.mistakes) || 0,
     hints: Number(g.hints) || 0,
     elapsed,
@@ -165,7 +169,7 @@ function canonicalProgress(progress) {
   const games = {};
   if (progress.games && typeof progress.games === 'object') {
     for (const [key, g] of Object.entries(progress.games)) {
-      if (/^(easy|medium|hard)-\d+$/.test(key)) games[key] = canonicalGame(key, g);
+      if (/^(beginner|easy|medium|hard)-\d+$/.test(key)) games[key] = canonicalGame(key, g);
     }
   }
   const byDiff = normalizeCompleted({ ...progress, games });
@@ -178,7 +182,7 @@ function canonicalProgress(progress) {
           ? progress.completed.find((c) => c && typeof c === 'object' && c.difficulty === diff && Number(c.puzzleNumber) === num)
           : null;
         games[key] = canonicalGame(key, {
-          entries: new Array(81).fill(0),
+          entries: new Array(cellCount(diff)).fill(0),
           elapsed: (fromList && Number(fromList.elapsedSeconds)) || (progress.bestTimes && Number(progress.bestTimes[diff])) || 0,
           mistakes: (fromList && Number(fromList.mistakes)) || 0,
           hints: (fromList && Number(fromList.hints)) || 0,
@@ -198,7 +202,7 @@ function canonicalProgress(progress) {
       if (t > 0) bestTimes[diff] = t;
     }
   }
-  const mistakesByDifficulty = { easy: 0, medium: 0, hard: 0 };
+  const mistakesByDifficulty = Object.fromEntries(DIFFICULTIES.map((d) => [d, 0]));
   let derivedMistakes = false;
   for (const diff of DIFFICULTIES) {
     for (const num of byDiff[diff]) {
@@ -218,7 +222,8 @@ function canonicalProgress(progress) {
   const totalMistakes = DIFFICULTIES.reduce((sum, d) => sum + mistakesByDifficulty[d], 0)
     || Number(progress.totalMistakes) || Number(progress.mistakes) || 0;
   const difficulty = DIFFICULTIES.includes(progress.difficulty) ? progress.difficulty : 'easy';
-  const puzzleNumber = Number.isInteger(progress.puzzleNumber) && progress.puzzleNumber >= 1 && progress.puzzleNumber <= 20
+  const puzzleNumber = Number.isInteger(progress.puzzleNumber) && progress.puzzleNumber >= 1
+    && progress.puzzleNumber <= DIFFICULTY_COUNTS[difficulty]
     ? progress.puzzleNumber : 1;
   const current = games[difficulty + '-' + puzzleNumber];
   const elapsedSeconds = Number(progress.elapsedSeconds !== undefined ? progress.elapsedSeconds : progress.elapsedTime)
@@ -228,9 +233,9 @@ function canonicalProgress(progress) {
     v: 1,
     difficulty,
     puzzleNumber,
-    board: Array.isArray(progress.board) && progress.board.length === 81
+    board: Array.isArray(progress.board) && progress.board.length === cellCount(difficulty)
       ? progress.board.map(Number)
-      : (current ? current.entries.slice() : new Array(81).fill(0)),
+      : (current ? current.entries.slice() : new Array(cellCount(difficulty)).fill(0)),
     mistakes: totalMistakes,
     totalMistakes,
     mistakesByDifficulty,
@@ -244,6 +249,8 @@ function canonicalProgress(progress) {
     clearTime: bestTimes[difficulty] || 0,
     games,
     last: progress.last && DIFFICULTIES.includes(progress.last.difficulty)
+      && Number.isInteger(progress.last.index)
+      && progress.last.index >= 1 && progress.last.index <= DIFFICULTY_COUNTS[progress.last.difficulty]
       ? progress.last
       : { difficulty, index: puzzleNumber },
   };
@@ -261,7 +268,7 @@ function puzzleRecords(progress, trustCompletedList) {
   const add = (diff, num, elapsed, mistakes, hints) => {
     const n = Number(num);
     const t = Number(elapsed) || 0;
-    if (!DIFFICULTIES.includes(diff) || !Number.isInteger(n) || n < 1 || n > 20 || t <= 0) return;
+    if (!DIFFICULTIES.includes(diff) || !Number.isInteger(n) || n < 1 || n > DIFFICULTY_COUNTS[diff] || t <= 0) return;
     const key = diff + '-' + n;
     if (!records[key] || t < records[key].elapsedSeconds) {
       records[key] = {
@@ -344,7 +351,7 @@ function updateRanking(user, progress, trustCompletedList) {
     }
   }
 
-  const mistakesByDifficulty = { easy: 0, medium: 0, hard: 0 };
+  const mistakesByDifficulty = Object.fromEntries(DIFFICULTIES.map((d) => [d, 0]));
   for (const d of DIFFICULTIES) {
     mistakesByDifficulty[d] = Math.max(
       Number(canonical.mistakesByDifficulty[d]) || 0,
@@ -412,11 +419,11 @@ function puzzleRankingList(difficulty, puzzleNumber) {
   return list;
 }
 
-// 진행률 랭킹. difficulty가 'all'이면 전체 60문제, 난이도면 그 난이도 20문제 기준이다.
+// 진행률 랭킹. difficulty가 'all'이면 전체 110문제, 난이도면 그 난이도 문제 수 기준이다.
 // 정렬: 완료 수 많은 순 → 실수 적은 순 → 별명 순.
 function progressRankingList(difficulty) {
   const isAll = difficulty === 'all';
-  const total = isAll ? 60 : 20;
+  const total = isAll ? TOTAL_PUZZLES : DIFFICULTY_COUNTS[difficulty];
   const list = [];
   for (const user of Object.values(db.users)) {
     if (!user || !user.nickname || !user.ranking) continue;
@@ -513,11 +520,11 @@ const server = http.createServer(async (req, res) => {
     const difficulty = url.searchParams.get('difficulty') || '';
     const puzzleParam = url.searchParams.get('puzzleNumber') || url.searchParams.get('puzzle') || '';
     const puzzleNumber = Number(puzzleParam);
-    // 진행률 랭킹: ?scope=progress&difficulty=all|easy|medium|hard
+    // 진행률 랭킹: ?scope=progress&difficulty=all|beginner|easy|medium|hard
     if (url.searchParams.get('scope') === 'progress') {
       const scopeDifficulty = difficulty || 'all';
       if (scopeDifficulty !== 'all' && !DIFFICULTIES.includes(scopeDifficulty)) {
-        return sendJson(res, 400, { error: '진행률 랭킹 난이도는 all|easy|medium|hard 중 하나예요' });
+        return sendJson(res, 400, { error: '진행률 랭킹 난이도는 all|beginner|easy|medium|hard 중 하나예요' });
       }
       return sendJson(res, 200, {
         ok: true, scope: 'progress', difficulty: scopeDifficulty,
@@ -525,18 +532,19 @@ const server = http.createServer(async (req, res) => {
       });
     }
     // 문제별 랭킹: ?difficulty=easy&puzzleNumber=1
-    if (DIFFICULTIES.includes(difficulty) && Number.isInteger(puzzleNumber) && puzzleNumber >= 1 && puzzleNumber <= 20) {
+    if (DIFFICULTIES.includes(difficulty) && Number.isInteger(puzzleNumber) && puzzleNumber >= 1
+      && puzzleNumber <= DIFFICULTY_COUNTS[difficulty]) {
       return sendJson(res, 200, {
         ok: true, difficulty, puzzleNumber,
         ranking: puzzleRankingList(difficulty, puzzleNumber),
       });
     }
-    if (puzzleParam) return sendJson(res, 400, { error: '문제 번호는 난이도와 함께 1~20으로 지정해 주세요' });
-    // 난이도만 지정하면 그 난이도 20문제의 문제별 랭킹을 함께 준다.
+    if (puzzleParam) return sendJson(res, 400, { error: '문제 번호는 난이도와 함께 그 난이도 문제 수 범위에서 지정해 주세요' });
+    // 난이도만 지정하면 그 난이도 전체 문제의 문제별 랭킹을 함께 준다.
     // ranking(난이도별 집계)은 이전 화면 호환을 위해 그대로 둔다.
     const body = { ok: true, difficulty: difficulty || null, ranking: rankingList(difficulty) };
     if (DIFFICULTIES.includes(difficulty)) {
-      body.puzzles = Array.from({ length: 20 }, (_, i) => ({
+      body.puzzles = Array.from({ length: DIFFICULTY_COUNTS[difficulty] }, (_, i) => ({
         puzzleNumber: i + 1,
         ranking: puzzleRankingList(difficulty, i + 1),
       }));
