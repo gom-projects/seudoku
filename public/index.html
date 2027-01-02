@@ -16,6 +16,7 @@
     --medium:#a96f14; --medium-bg:#faf0d7;
     --hard:#9b4a5a; --hard-bg:#f7e5e9;
     --user:#1668a8; --wrong:#c23b2e; --wrong-bg:#fdecea; --hint:#7a5aa0;
+    --hypo:#c2610a; --hypo-bg:#fdf0dd;
     --sel:#cfe7dc; --peer:#eef5f1; --same:#fdeec9;
     --shadow:0 10px 30px rgba(29,42,37,.08);
     --radius:18px;
@@ -30,6 +31,7 @@
       --medium:#e0aa4e; --medium-bg:#3a2f18;
       --hard:#e08a9a; --hard-bg:#3a2229;
       --user:#7db9e8; --wrong:#ff8a7a; --wrong-bg:#452521; --hint:#c4a6e8;
+      --hypo:#f0b35e; --hypo-bg:#3d2c14;
       --sel:#2a4a3e; --peer:#232f2a; --same:#4a3d1c;
       --shadow:0 10px 30px rgba(0,0,0,.35);
     }
@@ -127,6 +129,8 @@
   .board.size6 .cell:nth-child(n+31){border-bottom:0}
   .cell.given{color:var(--ink); font-weight:800}
   .cell.hinted{color:var(--hint); font-weight:800}
+  .cell.hypo{color:var(--hypo); font-weight:800; background:var(--hypo-bg)}
+  .cell.selected.hypo{background:var(--hypo-bg); box-shadow:inset 0 0 0 2.5px var(--hypo)}
   .cell.peer{background:var(--peer)}
   .cell.selected{background:var(--sel); box-shadow:inset 0 0 0 2.5px var(--accent)}
   .cell.wrong{color:var(--wrong); background:var(--wrong-bg)}
@@ -155,6 +159,13 @@
   @media (prefers-color-scheme: dark){ .tool[aria-pressed="true"]{color:#10201a} }
   .tool:disabled{opacity:.38; cursor:default}
   .tool.row{flex-direction:row; justify-content:center; gap:8px; padding:12px}
+  .hypo-box{border:1.5px solid var(--hypo); background:var(--hypo-bg); border-radius:13px; padding:11px 13px}
+  .hypo-box .hl{font-size:14.5px; font-weight:800; color:var(--hypo)}
+  .hypo-box .hd{display:block; font-size:12px; color:var(--muted); font-weight:600; margin-top:2px; line-height:1.5}
+  .hypo-btns{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px}
+  .hypo-btns .tool{border-color:var(--hypo)}
+  .hypo-btns .tool.confirm{background:var(--hypo); color:#fff}
+  @media (prefers-color-scheme: dark){ .hypo-btns .tool.confirm{color:#241a08} }
   .check-row{display:flex; align-items:center; justify-content:space-between; gap:12px;
     background:var(--surface); border:1.5px solid var(--line); border-radius:13px; padding:10px 14px;}
   .check-row .cl{font-size:14.5px; font-weight:700}
@@ -496,7 +507,8 @@ function buildProgress(){
   var cur = {difficulty: tab, puzzleNumber: 1,
     board: new Array(diffOf(tab).size*diffOf(tab).size).fill(0), elapsedSeconds: 0};
   if(G){
-    cur = {difficulty:G.difficulty, puzzleNumber:G.index, board:G.entries.slice(),
+    cur = {difficulty:G.difficulty, puzzleNumber:G.index,
+      board:(G.hypo ? G.hypo.entries : G.entries).slice(),
       elapsedSeconds:G.elapsed|0};
   } else if(store.last && store.games[store.last.difficulty+"-"+store.last.index]){
     var lg = store.games[store.last.difficulty+"-"+store.last.index];
@@ -1008,7 +1020,7 @@ function openGame(diff, index){
     hints:p.hints, elapsed:p.elapsed, completed:p.completed,
     showErrors: showWrong && p.showErrors,
     showWrong:showWrong,
-    selected:null, memoMode:false, paused:false, modal:null,
+    selected:null, memoMode:false, paused:false, modal:null, hypo:null,
     started: statusOf(diff,index) !== "new"
   };
   var first = G.given.findIndex(function(g,i){ return g===0 && G.entries[i]===0; });
@@ -1030,10 +1042,16 @@ function startTimer(){
 }
 function saveGame(){
   if(!G) return;
+  /* 가정 중에는 가정 시작 시점 상태만 저장해요. 새로고침하거나 나가면
+     가정은 사라지고 시작 시점 판으로 돌아가요(가정 숫자는 저장되지 않아요). */
+  var snap = G.hypo;
   store.games[G.difficulty+"-"+G.index] = {
-    entries:G.entries, hinted:G.hinted, notes:G.notes,
-    mistakes: G.showWrong ? G.mistakes : 0,
-    hints:G.hints, elapsed:G.elapsed, completed:G.completed,
+    entries: snap ? snap.entries : G.entries,
+    hinted: snap ? snap.hinted : G.hinted,
+    notes: snap ? snap.notes : G.notes,
+    mistakes: G.showWrong ? (snap ? snap.mistakes : G.mistakes) : 0,
+    hints: snap ? snap.hints : G.hints,
+    elapsed:G.elapsed, completed: snap ? false : G.completed,
     showErrors: G.showWrong && G.showErrors
   };
   store.last = {difficulty:G.difficulty, index:G.index};
@@ -1055,6 +1073,7 @@ function clearPeerNotes(cell, digit){
   });
 }
 function checkComplete(){
+  if(G.hypo) return false;   // 가정 중에는 완료로 판정하지 않아요(확정할 때 판정)
   var done = G.entries.every(function(e,i){
     return (G.given[i]!==0 ? G.given[i] : e) === G.answer[i];
   });
@@ -1078,7 +1097,7 @@ function inputDigit(digit){
   G.notes[sel] = [];
   /* 중급·고급은 정답일 때만 메모가 지워지면 정답 여부가 드러나므로 항상 지운다. */
   if(!G.showWrong || digit===G.answer[sel]) clearPeerNotes(sel, digit);
-  if(G.showWrong && digit!==G.answer[sel]) G.mistakes++;
+  if(G.showWrong && !G.hypo && digit!==G.answer[sel]) G.mistakes++;
   checkComplete();
   renderGame(); saveGame();
 }
@@ -1104,6 +1123,46 @@ function useHint(){
   clearPeerNotes(cell, digit);
   G.hints++;
   G.selected = cell;
+  checkComplete();
+  renderGame(); saveGame();
+}
+/* ---------- 가정 모드 (고급 전용) ----------
+   켜는 순간 판(숫자·메모·힌트 표시)을 저장해 두고, 가정 중에 바꾼 숫자는
+   주황색으로 구분해요. 되돌리면 시작 시점으로 복원되고, 확정하면 그때
+   실수·완료 판정이 반영돼요. 가정 상태 자체는 저장하지 않아요. */
+function hypoChangedCount(){
+  if(!G || !G.hypo) return 0;
+  var n = 0;
+  for(var i=0;i<G.entries.length;i++) if(G.entries[i]!==G.hypo.entries[i]) n++;
+  return n;
+}
+function startHypo(){
+  if(!G || G.difficulty!=="hard" || G.hypo || G.paused || G.completed || G.modal) return;
+  G.hypo = {
+    entries:G.entries.slice(), hinted:G.hinted.slice(),
+    notes:G.notes.map(function(n){ return n.slice(); }),
+    mistakes:G.mistakes, hints:G.hints
+  };
+  renderGame(); saveGame();
+}
+function revertHypo(){
+  if(!G || !G.hypo) return;
+  G.entries = G.hypo.entries.slice();
+  G.hinted = G.hypo.hinted.slice();
+  G.notes = G.hypo.notes.map(function(n){ return n.slice(); });
+  G.mistakes = G.hypo.mistakes;
+  G.hints = G.hypo.hints;
+  G.hypo = null;
+  renderGame(); saveGame();
+}
+function confirmHypo(){
+  if(!G || !G.hypo) return;
+  if(G.showWrong){
+    for(var i=0;i<G.entries.length;i++)
+      if(G.entries[i]!==G.hypo.entries[i] && G.entries[i]!==0 && G.entries[i]!==G.answer[i])
+        G.mistakes++;
+  }
+  G.hypo = null;
   checkComplete();
   renderGame(); saveGame();
 }
@@ -1147,8 +1206,9 @@ function renderGame(){
     var isPeer = G.selected!==null && !isSel &&
       (r===selRow || c===selCol ||
        (Math.floor(r/G.boxR)===Math.floor(selRow/G.boxR) && Math.floor(c/G.boxC)===Math.floor(selCol/G.boxC)));
+    var isHypo = !!G.hypo && !isGiven && G.entries[j]!==0 && G.entries[j]!==G.hypo.entries[j];
     var cls = ["cell",(c%G.boxC===G.boxC-1 && c<G.size-1)?"br":"",(r%G.boxR===G.boxR-1 && r<G.size-1)?"bb":"",
-      isGiven?"given":"", isHinted?"hinted":"",
+      isGiven?"given":"", isHinted&&!isHypo?"hinted":"", isHypo?"hypo":"",
       isSel?"selected":(isPeer?"peer":""), wrong?"wrong":""].filter(Boolean).join(" ");
     var inner;
     if(val!==0) inner = val;
@@ -1159,7 +1219,7 @@ function renderGame(){
     } else inner = "";
     html += '<button type="button" role="gridcell" class="'+cls+'" data-cell="'+j+
       '" aria-label="'+(r+1)+'행 '+(c+1)+'열, '+
-      (val!==0 ? val+(isGiven?" (주어진 숫자)":"") : "빈칸")+'">'+inner+'</button>';
+      (val!==0 ? val+(isGiven?" (주어진 숫자)":isHypo?" (가정 숫자)":"") : "빈칸")+'">'+inner+'</button>';
   }
   html += '</div>';
   if(G.paused && !G.completed)
@@ -1178,6 +1238,19 @@ function renderGame(){
     '<button type="button" class="tool" data-act="erase">'+ICONS.erase+'지우기</button>' +
     '<button type="button" class="tool" data-act="hint">'+ICONS.hint+'힌트</button>' +
     '<button type="button" class="tool" data-act="pause">'+ICONS.pause+'일시정지</button></div>';
+
+  if(G.difficulty==="hard" && !G.completed){
+    if(G.hypo){
+      html += '<div class="hypo-box"><span class="hl">가정 중이에요 · 바꾼 칸 '+hypoChangedCount()+'개</span>' +
+        '<span class="hd">주황색 숫자가 가정으로 넣은 숫자예요. 되돌리면 가정 시작 시점으로 돌아가고, 확정하면 지금 판이 그대로 적용돼요.</span>' +
+        '<div class="hypo-btns">' +
+        '<button type="button" class="tool row" data-act="hypo-revert">가정 되돌리기</button>' +
+        '<button type="button" class="tool row confirm" data-act="hypo-confirm">가정 확정</button>' +
+        '</div></div>';
+    } else {
+      html += '<button type="button" class="tool row" data-act="hypo-start">가정 모드 시작</button>';
+    }
+  }
 
   html += '<div class="pad'+(G.size===6?" size6":"")+'" aria-label="숫자 패드">';
   for(var d=1;d<=G.size;d++){
@@ -1301,6 +1374,9 @@ app.addEventListener("click", function(e){
   else if(act==="pause"){ if(!G.completed && !G.modal){ saveGame(); G.paused = true; renderGame(); } }
   else if(act==="resume"){ G.paused = false; renderGame(); }
   else if(act==="toggle-errors"){ G.showErrors = !G.showErrors; renderGame(); saveGame(); }
+  else if(act==="hypo-start") startHypo();
+  else if(act==="hypo-revert") revertHypo();
+  else if(act==="hypo-confirm") confirmHypo();
   else if(act==="restart-ask"){ G.modal = "restart"; renderGame(); }
   else if(act==="close-modal"){ G.modal = null; renderGame(); }
   else if(act==="restart") restart();
